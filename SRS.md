@@ -2,8 +2,9 @@
 
 **Rural Insurance Awareness, Policy Tracking and Claims Support Platform**
 Prepared for: Prashanti Balamandira Trust (Challenge 3)
-Version: 1.1 (draft) · Date: 2026-12-09
+Version: 1.2 (draft) · Date: 2026-12-09
 Change in 1.1: self-hosted open-source models (24 GB GPU) replaced by free-tier cloud APIs behind a swappable AI gateway. No GPU needed.
+Change in 1.2: delivery is a **hackathon build due Thu 10 Dec 2026, 09:30 IST**. §9.2 now holds the binding build plan: demo scope, timeline, team split, cut list, and the deliberate simplifications against this SRS (no Redis/BullMQ, local file storage, browser speech instead of Bhashini/Sarvam, structured KB with pgvector RAG as a stretch goal). The rest of the SRS stays the target design for the pilot. Open Question 7 resolved.
 
 ---
 
@@ -36,6 +37,10 @@ This document specifies the requirements for **RuralCare**, a multilingual web c
 - Logging into insurer or scheme portals with user OTPs. When there is no document, details are entered by hand (see FR-POL-2).
 - Payment handling of any kind.
 
+**Delivery phasing**
+- **Hackathon build (due 2026-12-10 09:30 IST):** only the scope in §9.2. Requirements outside §9.2 are presented as roadmap.
+- **Pilot build:** the full requirement set, following Stages 0–9 in §9.
+
 ### 1.3 Definitions
 | Term | Meaning |
 |---|---|
@@ -67,14 +72,14 @@ This document specifies the requirements for **RuralCare**, a multilingual web c
 ### 2.1 Product perspective
 RuralCare is a new, standalone system. It follows the Trust's internal stack:
 
-| Layer | Technology |
-|---|---|
-| Frontend | React, Vite, JavaScript (ES6+), React Router, Zustand, Axios, Tailwind CSS, shadcn/ui, React Hook Form |
-| API backend | Node.js, Express.js (includes the **AI gateway** module that calls external AI APIs) |
-| AI providers (free tiers) | Google Gemini API (OCR/vision, chat, translation, embeddings), Groq (chat fallback), Bhashini and Sarvam AI (speech-to-text and text-to-speech for Indian languages) |
-| Database | PostgreSQL with the `pgvector` extension |
-| Cache / queues / sessions | Redis (BullMQ for background jobs) |
-| File storage | Cloudflare R2 (S3 API); MinIO locally for development |
+| Layer | Technology (pilot target) | Hackathon build (§9.2) |
+|---|---|---|
+| Frontend | React, Vite, JavaScript (ES6+), React Router, Zustand, Axios, Tailwind CSS, shadcn/ui, React Hook Form | Same, minus shadcn/ui (Tailwind only) |
+| API backend | Node.js, Express.js (includes the **AI gateway** module that calls external AI APIs) | Same |
+| AI providers (free tiers) | Google Gemini API (OCR/vision, chat, translation, embeddings), Groq (chat fallback), Bhashini and Sarvam AI (speech-to-text and text-to-speech for Indian languages) | Gemini + Groq. Voice through the browser Web Speech API |
+| Database | PostgreSQL with the `pgvector` extension | Same (Docker image `pgvector/pgvector:pg16`); vector search is a stretch goal |
+| Cache / queues / sessions | Redis (BullMQ for background jobs) | In-memory rate limiter and cache in the gateway; jobs run inline |
+| File storage | Cloudflare R2 (S3 API); MinIO locally for development | Local `uploads/` folder behind a `storage` module |
 
 ### 2.2 High-level architecture
 
@@ -122,6 +127,7 @@ flowchart LR
 - **C-3** Must follow the DPDP Act 2023: explicit consent, purpose limitation, data minimisation, the right to erasure. Health and financial data are treated as sensitive.
 - **C-4** Field-assisted use is the main mode. Every screen must work when staff operate it for the beneficiary.
 - **C-5** All LLM output shown to users must come from the case context or the curated knowledge base. The model must not invent policy terms.
+- **C-6** Time: the hackathon build has about 18.5 hours (2026-12-09 15:00 to 2026-12-10 09:30 IST), with a feature freeze at 03:15. Simplifications in §9.2.2 must keep the same module interfaces (AI gateway, storage, rules engine), so the pilot can restore the full design without rewrites.
 
 ### 2.6 Assumptions and dependencies
 - **A-1** When no document exists, staff collect policy details from the customer and enter them by hand.
@@ -129,6 +135,8 @@ flowchart LR
 - **A-3** The Trust curates the knowledge base (scheme rules, checklists, glossary). Seed content for the main schemes is part of this project.
 - **A-4** Provider and model names in this document are current choices (December 2026). Free-tier limits change often, so check them in each provider's console before relying on numbers here.
 - **A-5** Expected load fits free tiers: a pilot with ≤ 20 field staff and a few hundred chat messages and documents per day.
+- **A-6** The hackathon demo uses only fictional sample documents (policy card, policy schedule, hospital bill) made by the team, and fictional beneficiaries. No real beneficiary data is used.
+- **A-7** The hackathon team has about 4 developers, and Gemini and Groq API keys are available before 15:45 on 2026-12-09.
 
 ---
 
@@ -433,7 +441,7 @@ Each step writes an explanation entry, which the chatbot translates and reads ou
 
 ## 9. Implementation Stages
 
-Each stage ends with a working, demoable build. Week estimates assume a team of 3–4 developers. A compressed hackathon cut is given in §9.2.
+Each stage ends with a working, demoable build. Week estimates assume a team of 3–4 developers and apply to the **pilot build**. The current delivery is the **hackathon build in §9.2**, which is binding until 2026-12-10 09:30 IST.
 
 ### Stage 0 — Foundations (week 1)
 - Monorepo: `apps/web` (React/Vite), `apps/api` (Express), `infra/` (Docker Compose: Postgres+pgvector, Redis, MinIO).
@@ -515,15 +523,79 @@ flowchart LR
 ```
 Stages 2 and 3 can run in parallel. Stage 8 can start once Stage 1 is done.
 
-### 9.2 Hackathon / demo cut (if time is 2–5 days)
-1. Docker Compose with Postgres (pgvector), Redis, MinIO. Gemini + Groq keys in `.env`.
-2. Login (one staff user) + beneficiary + manual policy form.
-3. Policy photo → Gemini vision structured extraction → review screen.
-4. Chat with tools (Gemini function calling): list policies, explain coverage, checklist, renewal date. Seeded KB for PM-JAY + 1 private insurer.
-5. Hospital bill upload → Gemini extraction → rules engine estimate (room-rent cap, co-pay, non-payables, balance SI).
-6. Telugu/Hindi directly from Gemini. Voice through the browser Web Speech API (no key needed), upgraded to Bhashini/Sarvam if keys arrive in time.
-7. Disclaimers and the "no recommendations" guardrail visible in the demo.
-8. Use only sample/anonymised documents in the demo (NFR-SEC-4c).
+### 9.2 Hackathon build (binding: 2026-12-09 15:00 → 2026-12-10 09:30 IST)
+
+#### 9.2.1 Demo scope (definition of done)
+One end-to-end story in under 5 minutes, using fictional data only (A-6, NFR-SEC-4c):
+
+| # | Demo step | Requirements covered |
+|---|---|---|
+| 1 | Staff logs in and picks a language (EN / TE / HI) | FR-AUTH-1, FR-LANG-1 |
+| 2 | Registers beneficiary "Lakshmi Devi" (fictional) and records consent | FR-BEN-1/2, FR-AUTH-4 |
+| 3 | Uploads a photo of a PM-JAY card / policy schedule → Gemini extraction → review screen → confirm | FR-POL-1/6, FR-OCR-1..4 |
+| 4 | Adds a second (private health) policy by hand | FR-POL-2/3/4/7 |
+| 5 | Asks in Telugu "నా పాలసీ ఏమి కవర్ చేస్తుంది?" → grounded answer with source chip | FR-CHAT-1/2/3/5/6/8, FR-LANG-2/3, FR-CTX-1/2/5 |
+| 6 | Uploads a hospital bill → line-by-line indicative estimate + missing-documents checklist + disclaimer | FR-MED-1..3, FR-CLM-1..5 |
+| 7 | Asks "Which policy should I buy?" → polite refusal | FR-CHAT-4, C-1 |
+| 8 | Asks a question by voice in Hindi → answer read aloud | FR-VOICE-1/2/3 (browser path) |
+| 9 | Shows the "renewal due in 7 days" banner and the staff list | FR-REM-1/2 |
+
+Also in the build: the AI gateway with Gemini → Groq fallback, 429 handling and a cache by file hash (FR-AIG-1/2/4/7), PII masking of chat text (FR-AIG-5), and an audit log of data changes (FR-ADM-3, table only).
+
+#### 9.2.2 Deliberate simplifications (to be reversed in the pilot)
+| SRS requirement | Hackathon build | Pilot action |
+|---|---|---|
+| Redis sessions, rate limits, cache (FR-CTX-3, FR-AIG-2/4) | In-memory in the API process | Move to Redis; same gateway interface |
+| BullMQ jobs (FR-AIG-3, FR-OCR-6) | Extraction runs inline; UI shows a spinner | Add the queue and progress events |
+| R2 / MinIO, signed URLs (NFR-SEC-2) | Local `uploads/` folder behind a `storage` module | Swap the storage adapter |
+| pgvector RAG over KB PDFs (FR-KB-2, `search_kb`) | Structured KB seed in Postgres + keyword `search_kb`. pgvector is a stretch goal | Ingest and embed the KB docs |
+| Bhashini / Sarvam ASR and TTS (FR-VOICE-1/3) | Browser Web Speech API (`te-IN`, `hi-IN`, `en-IN`) and `speechSynthesis` | Add the providers to the gateway once keys arrive |
+| Argon2 hashing (FR-AUTH-1) | bcryptjs, a single seeded staff user | Argon2 + user management |
+| Column encryption, ClamAV, tus uploads (NFR-SEC-3/5, NFR-REL) | Not built | Security hardening stage |
+| PDF export (FR-CLM-6) | Print stylesheet + `window.print()` | Server-side PDF |
+| shadcn/ui | Tailwind only | Optional |
+
+#### 9.2.3 Repo layout
+```
+apps/api/src/{ai,rules,routes,db}   Express API: AI gateway, rules engine, routes, schema + seed KB
+apps/web/src/{pages,components,i18n} React + Vite + Tailwind + react-i18next (en/te/hi)
+infra/docker-compose.yml             Postgres (pgvector) only
+samples/                             fictional policy card, policy schedule, hospital bill
+.env.example                         GEMINI_API_KEY, GROQ_API_KEY, DATABASE_URL, JWT_SECRET
+```
+
+#### 9.2.4 Timeline (IST) and checkpoints
+| Time | Phase | Checkpoint |
+|---|---|---|
+| 15:00–15:45 | **P0 Setup:** API keys, monorepo scaffold, Docker Postgres, `/health`, Vite shell | App and API both run |
+| 15:45–18:00 | **P1 Data + CRUD:** schema, seed KB (PM-JAY, Aarogyasri, 1 private insurer, checklists, IRDAI non-payables, glossary), login, beneficiaries, consent, manual policy form + validation, i18n skeleton | 18:00: register a beneficiary and add a manual policy in the UI |
+| 18:00–20:00 | **P2 Gateway + policy OCR:** Gemini vision with `responseSchema`, Groq fallback, hash cache, review screen | 20:00: sample policy photo → confirmed policy |
+| 20:00–20:45 | Dinner, merge to `main`, smoke test | — |
+| 20:45–23:30 | **P3 Chatbot:** function-calling loop, SSE, grounded system prompt, guardrails, quick replies, PII masking | 23:30: EN + TE grounded answers; "buy" question refused |
+| 23:30–02:00 | **P4 Bills + estimator:** bill schema, rules engine (§8) with unit tests, checklist generator, estimate card, disclaimer in 3 languages | 02:00: bill → estimate + missing documents |
+| 02:00–03:15 | **P5 Voice + reminders:** mic + speak buttons, renewals 30/15/7/1 days, banner, print view | — |
+| **03:15** | **Feature freeze** (bug fixes only after this) | — |
+| 03:15–06:15 | Rest (in shifts) | — |
+| 06:15–08:15 | **P6 Demo prep:** rehearse 3 times, pre-warm the extraction cache with the sample files, record a backup video, README, 5-slide deck | — |
+| 08:15–09:15 | Buffer; push and tag `v-demo` | — |
+| 09:30 | Submit / present | — |
+
+If a phase misses its checkpoint by more than 45 minutes, drop its stretch items (§9.2.6) and move on.
+
+#### 9.2.5 Team split
+| Track | Responsibilities |
+|---|---|
+| A — Backend core | Schema, seed loading, auth, beneficiary/policy/document/claim/reminder APIs, README |
+| B — AI | Gateway + provider adapters, extraction schemas, agent loop, SSE, prompts, guardrails, PII masking, TE/HI prompt tuning |
+| C — Frontend | Shell, forms, review screen, chat UI, estimate card, checklist, mic/speaker, banner, print view |
+| D — Rules, content, demo | KB seed content and glossary, fictional sample documents, rules engine + tests, red-team prompts, demo script, slides, backup video |
+
+Tracks agree on three interfaces at 15:30: the extraction JSON schema, the `policy.terms_json` shape, and the estimator input/output.
+
+#### 9.2.6 Cut order (if behind)
+1. pgvector RAG (stretch only) → 2. print view → 3. staff/beneficiary view toggle (FR-CHAT-7) and feedback (FR-CHAT-9) → 4. Groq fallback for vision (keep it for chat) → 5. Hindi UI strings (keep Hindi chat replies) → 6. voice output (keep voice input).
+
+**Never cut:** the review screen before saving, disclaimers, the no-recommendation guardrail, the rules engine, and consent capture.
 
 ---
 
@@ -540,6 +612,8 @@ Stages 2 and 3 can run in parallel. Stage 8 can start once Stage 1 is done.
 | Bhashini approval delay | No Indian-language voice | Apply in Stage 0; Sarvam credits and browser Web Speech as interim |
 | Sensitive health data breach | Severe | Encryption, RBAC, audit, DPDP compliance, minimal retention, PII masking before AI calls |
 | Scheme rules change | Stale answers | Admin-editable KB with "last reviewed" dates; quarterly content review |
+| Hackathon schedule overrun | Incomplete demo | Checkpoints with 45-minute slip rule, fixed cut order (§9.2.6), feature freeze at 03:15 |
+| Rate limit or bad Wi-Fi during the live demo | Demo fails on stage | Pre-warmed extraction cache, Groq chat fallback, phone hotspot, recorded backup video |
 
 ---
 
@@ -550,4 +624,4 @@ Stages 2 and 3 can run in parallel. Stage 8 can start once Stage 1 is done.
 4. **Priority schemes:** which states and insurers matter most (Telangana Aarogyasri, AP Dr. NTR Vaidya Seva, specific private insurers)? This sets the seed KB.
 5. **Outbound reminders:** is SMS or WhatsApp in budget, or are in-app reminders plus staff follow-up enough?
 6. **Sample data:** can the Trust share anonymised policy documents and medical bills for the evaluation set?
-7. **Timeline:** is this a hackathon build (use §9.2) or a full 13-week project?
+7. ~~**Timeline:** is this a hackathon build (use §9.2) or a full 13-week project?~~ **Resolved (v1.2):** hackathon build due 2026-12-10 09:30 IST per §9.2. The 13-week plan applies to the pilot.
