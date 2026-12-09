@@ -7,20 +7,14 @@
   "scripts": {
     "dev": "node --watch --env-file-if-exists=../../.env src/server.js",
     "start": "node --env-file-if-exists=../../.env src/server.js",
-    "test": "node --test src/rules/"
+    "test": "node --test \"src/**/*.test.js\"",
+    "research": "node --env-file-if-exists=../../.env src/policyResearch/cli.js"
   },
   "dependencies": {
     "@google/genai": "^3.8.0",
-    "bcryptjs": "^3.0.3",
-    "cookie-parser": "^1.4.7",
-    "cors": "^2.8.6",
     "express": "^5.3.0",
-    "express-rate-limit": "^8.7.5",
     "groq-sdk": "^1.6.0",
-    "helmet": "^9.0.0",
-    "jsonwebtoken": "^9.0.3",
     "multer": "^2.5.0",
-    "pg": "^8.23.1",
-    "zod": "^4.6.7"
+    "unpdf": "^3.0.0"
   }
 }

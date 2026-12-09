@@ -6,9 +6,14 @@ node_modules/
 .env.*
 !.env.example
 
-# Uploaded documents (beneficiary data — NFR-SEC-4)
-apps/api/uploads/*
-!apps/api/uploads/.gitkeep
+# RuralCare stores nothing, but never commit customer documents if someone drops one in the repo.
+# Fictional samples live in samples/ and are allowed.
+*.pdf
+*.jpg
+*.jpeg
+*.png
+!samples/**
+!vishnu-ocr-with-pdfplumber-for-pdf/samples/**
 
 # Build output
 dist/
@@ -29,5 +34,3 @@ npm-debug.log*
 Thumbs.db
 *.swp
 
-# Local database volumes, if bind-mounted
-infra/data/

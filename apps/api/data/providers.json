@@ -1,0 +1,176 @@
+{
+  "sites": {
+    "indiafirstlife.com": {
+      "site": "indiafirstlife.com",
+      "homepage": "https://www.indiafirstlife.com/",
+      "site_title": "Life Insurance: Buy Best Life Insurance from IndiaFirst Life 2026",
+      "display_name": "India First Life",
+      "names": [
+        "India First Life"
+      ],
+      "confidence": "high",
+      "reasons": [
+        "ranked #1 for \"India First Life official website\"",
+        "domain matches the name",
+        "homepage shows an IRDAI registration",
+        "homepage mentions the provider name"
+      ],
+      "candidates": [
+        {
+          "site": "indiafirstlife.com",
+          "homepage": "https://www.indiafirstlife.com/",
+          "title": "Life Insurance: Buy Best Life Insurance from IndiaFirst Life 2026",
+          "irdai": true,
+          "gov": false,
+          "name_match": 40,
+          "score": 116
+        },
+        {
+          "site": "bank.in",
+          "homepage": "https://bankofbaroda.bank.in/",
+          "title": "Bank of Baroda - Personal Banking, NetBanking, Corporate Banking, NRI Banking Services Online",
+          "irdai": false,
+          "gov": false,
+          "name_match": 0,
+          "score": 36
+        },
+        {
+          "site": "licindia.in",
+          "homepage": "https://www.licindia.in/",
+          "title": "Home | Life Insurance Corporation of India | Official website of Life Insurance Corporation of India.",
+          "irdai": true,
+          "gov": false,
+          "name_match": 0,
+          "score": 13
+        }
+      ],
+      "updated_at": "2026-12-09T10:39:49.408Z",
+      "portal": {
+        "url": "https://customer.indiafirstlife.com/download-statement-page",
+        "label": "Download Policy Statements",
+        "kind": "discovered_page",
+        "source_url": null
+      }
+    },
+    "manipalcigna.com": {
+      "site": "manipalcigna.com",
+      "homepage": "https://www.manipalcigna.com/",
+      "site_title": "Best Health Insurance Company in India | ManipalCigna",
+      "display_name": "Manipal Cigna",
+      "names": [
+        "Manipal Cigna"
+      ],
+      "confidence": "medium",
+      "reasons": [
+        "ranked #3 for \"Manipal Cigna official website\"",
+        "domain matches the name",
+        "homepage mentions the provider name"
+      ],
+      "candidates": [
+        {
+          "site": "manipalcigna.com",
+          "homepage": "https://www.manipalcigna.com/",
+          "title": "Best Health Insurance Company in India | ManipalCigna",
+          "irdai": false,
+          "gov": false,
+          "name_match": 40,
+          "score": 81
+        },
+        {
+          "site": "samajhobima.com",
+          "homepage": "https://www.samajhobima.com/",
+          "title": "Manipal Cigna Health Insurance: 7 Facts to Know (2026)",
+          "irdai": false,
+          "gov": false,
+          "name_match": 0,
+          "score": 13
+        },
+        {
+          "site": "tldr.money",
+          "homepage": "https://www.tldr.money/",
+          "title": "Personal Finance, Explained Simply | tldr.money",
+          "irdai": false,
+          "gov": false,
+          "name_match": 0,
+          "score": 7
+        }
+      ],
+      "updated_at": "2026-12-09T10:44:23.944Z",
+      "portal": {
+        "url": "https://eservicing.manipalcigna.com/login",
+        "label": null,
+        "kind": "agent_found",
+        "steps": [
+          "Go to https://eservicing.manipalcigna.com/login or download the myManipalCigna mobile app.",
+          "Enter your registered mobile number or policy number to request an OTP.",
+          "Enter the OTP received on your mobile number to log into your customer portal.",
+          "View policy details and download your policy document / certificate of insurance."
+        ],
+        "needs": [
+          "registered mobile number",
+          "policy number",
+          "OTP"
+        ],
+        "source_url": "https://www.manipalcigna.com/documents/10140644/0/MCHI%20-%20ProHealth%20Prime%20-%20CIS%20-%20Advantage/48d5e571-d8b0-664c-6383-5d4da6dcdce0?t=30"
+      }
+    },
+    "starhealth.in": {
+      "site": "starhealth.in",
+      "homepage": "https://www.starhealth.in/",
+      "site_title": "Star Health Insurance - Buy Medical, Accident and Travel Insurance Policies",
+      "display_name": "Star Health",
+      "names": [
+        "Star Health",
+        "Demo Star Health Insurance"
+      ],
+      "confidence": "low",
+      "reasons": [
+        "ranked #2 for \"Demo Star Health Insurance official website\"",
+        "domain contains the name",
+        "homepage not readable (HTTP 403 from www.starhealth.in.)"
+      ],
+      "candidates": [
+        {
+          "site": "starhealth.in",
+          "homepage": "https://www.starhealth.in/",
+          "title": "Star Health Insurance - Buy Medical, Accident and Travel Insurance Policies",
+          "irdai": false,
+          "gov": false,
+          "name_match": 20,
+          "score": 51
+        },
+        {
+          "site": "marthoma.in",
+          "homepage": "https://marthoma.in/",
+          "title": "Marthoma",
+          "irdai": false,
+          "gov": false,
+          "name_match": 0,
+          "score": 20
+        },
+        {
+          "site": "paramounttpa.com",
+          "homepage": "https://www.paramounttpa.com/",
+          "title": "Paramount Health Services & Insurance TPA Pvt. Ltd.",
+          "irdai": false,
+          "gov": false,
+          "name_match": 0,
+          "score": 8
+        }
+      ],
+      "updated_at": "2026-12-09T11:13:55.503Z",
+      "portal": {
+        "url": "https://www.starhealth.in/help/internal/policy-downloads",
+        "label": "Download your Policy Documents - Star Health Insurance",
+        "kind": "discovered_page",
+        "source_url": null
+      }
+    }
+  },
+  "names": {
+    "indiafirstlife": "indiafirstlife.com",
+    "manipalcigna": "manipalcigna.com",
+    "starhealth": "starhealth.in",
+    "demostarhealth": "starhealth.in"
+  }
+}

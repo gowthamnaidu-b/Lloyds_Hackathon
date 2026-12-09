@@ -389,6 +389,17 @@ def test_run_log_records_what_ran_and_what_did_not(tmp_path, monkeypatch):
     summary = json.loads((d / "summary.json").read_text(encoding="utf-8"))
     assert summary["methods"]["groq_text"]["ran"] is True
     assert summary["groq_calls"][0]["purpose"] == "text_extraction"
+    # Content logging is off by default (RuralCare stores nothing): only timings/methods are logged.
+    assert not (d / "pdfplumber_text_1.txt").exists()
+
+
+def test_run_log_writes_document_text_only_when_enabled(tmp_path, monkeypatch):
+    monkeypatch.setattr(config, "RUN_LOG_CONTENT", True)
+    pdf = tmp_path / "p.pdf"
+    make_text_pdf(pdf)
+    say(monkeypatch)
+    extract.extract_document(pdf)
+    d, = _run_dirs()
     assert (d / "pdfplumber_text_1.txt").exists()
 
 

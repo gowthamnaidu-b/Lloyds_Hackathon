@@ -2,8 +2,11 @@
 
 **Rural Insurance Awareness, Policy Tracking and Claims Support Platform**
 Prepared for: Prashanti Balamandira Trust (Challenge 3)
-Version: 1.2 (draft) · Date: 2026-12-09
+Version: 1.4 (draft) · Date: 2026-12-09
 Change in 1.1: self-hosted open-source models (24 GB GPU) replaced by free-tier cloud APIs behind a swappable AI gateway. No GPU needed.
+Change in 1.4: **session-only, store-nothing design.** RuralCare is one in-memory chat session per customer: no database, no accounts or staff login, no beneficiary register, no saved policies, history, reminders or dashboards. Policy and medical reports are both read by the OCR service and embedded into that session's in-memory knowledge base. A consent prompt (server-enforced) precedes the first upload. Claim amounts are answered by the chatbot as indicative, step-by-step estimates (no separate rules engine). §1.5 lists the status of every requirement group; §9.2 describes the build as delivered.
+Change in 1.3: voice / speech (speech-to-text, text-to-speech, the mic and read-aloud) removed from scope. RuralCare is text chat only; Sarvam is dropped and Bhashini is kept only as a translation fallback. FR-VOICE-1..4 and NFR-PERF-3 are withdrawn (IDs not reused); the old Stage 7 (Voice) is removed and later stages renumbered.
+Change in 1.2.1: FR-POL-5 promoted to Must and specified as an agentic lookup with a person-in-the-loop OTP step on the insurer's own portal; Tavily added as the search provider.
 Change in 1.2: delivery is a **hackathon build due Thu 10 Dec 2026, 09:30 IST**. §9.2 now holds the binding build plan: demo scope, timeline, team split, cut list, and the deliberate simplifications against this SRS (no Redis/BullMQ, local file storage, browser speech instead of Bhashini/Sarvam, structured KB with pgvector RAG as a stretch goal). The rest of the SRS stays the target design for the pilot. Open Question 7 resolved.
 
 ---
@@ -11,35 +14,39 @@ Change in 1.2: delivery is a **hackathon build due Thu 10 Dec 2026, 09:30 IST**.
 ## 1. Introduction
 
 ### 1.1 Purpose
-This document specifies the requirements for **RuralCare**, a multilingual web chatbot that helps rural families and Trust field staff to:
+This document specifies the requirements for **RuralCare**, a multilingual, session-based web chatbot that helps Trust field staff and rural families to:
 
-1. digitise insurance policies (government schemes and private policies),
-2. understand coverage, exclusions, renewal dates and the claim process in English, Telugu or Hindi, by text or voice,
-3. estimate how much of a medical bill a policy is likely to cover, using OCR of medical reports,
-4. prepare the correct document checklist for a claim, and
-5. get renewal reminders.
+1. find the insurer's official website by name and download the customer's own policy copy there,
+2. upload the policy and medical reports into a temporary, per-customer knowledge base,
+3. understand coverage, exclusions, waiting periods, claim documents and the claim process in English, Telugu or Hindi, with sources, and
+4. get an indicative estimate of how much of a medical bill the policy may cover.
+
+Nothing about the customer is stored: the session is erased when the chat ends.
 
 ### 1.2 Scope
 **In scope**
-- A web chatbot (desktop and mobile browsers) for two kinds of users: **field staff** (the main users) and **beneficiaries** (self-service).
-- OCR and AI extraction from policy documents (photo or PDF).
-- Manual entry of policy details when the customer has no document.
-- A per-beneficiary **case context**: all extracted policy and medical data, used to ground the chatbot.
-- OCR of medical bills and reports, and a rules-based **indicative** claim estimate.
-- Claim document checklists for health, accident, life, crop and livestock claims.
-- Renewal reminders.
-- Text and voice chat in English, Telugu and Hindi.
-- AI through free-tier cloud APIs (Gemini, Groq, Bhashini, Sarvam), with no GPU server needed.
+- A web chatbot (desktop and mobile browsers), used mainly by **field staff** with the customer present.
+- **Find policy**: official-site discovery by insurer name (agentic web search), opening the insurer's own policy-download page (FR-POL-5).
+- Customer consent before any document is uploaded.
+- OCR and text extraction of policies and medical reports (PDF or photo) through the OCR service.
+- A per-session, in-memory knowledge base (chunks + embeddings) used to ground every answer.
+- Grounded answers with citations, indicative claim estimates, claim-document lists from the documents, and refusal of product advice.
+- Text chat in English, Telugu and Hindi.
+- AI through free-tier cloud APIs (Gemini, Groq, Tavily), with no GPU server needed.
 
 **Out of scope (by the challenge brief or by decision)**
 - Selling, recommending, comparing or approving insurance products. The system never says "buy X" or "your claim is approved".
 - Filing claims with insurers, TPAs or government portals on the user's behalf.
-- Logging into insurer or scheme portals with user OTPs. When there is no document, details are entered by hand (see FR-POL-2).
+- Logging into insurer or scheme portals with user OTPs. When there is no document, details are entered by hand (see FR-POL-2), and FR-POL-5 gives staff the official portal steps so the beneficiary can download their own policy copy, with the OTP entered only on the insurer's site.
 - Payment handling of any kind.
+- Voice input and spoken replies (speech-to-text, text-to-speech). Removed in v1.3; field staff read answers out where needed.
+- **Storing any customer data** (v1.4): no database, files, chat history, beneficiary register, saved policies, renewal reminders, dashboards or audit trail of customer data.
+- Staff login and roles (v1.4): the app runs on localhost or inside the Trust's network.
+- A separate deterministic claim estimator (v1.4): indicative estimates come from the chatbot, with every step shown.
 
 **Delivery phasing**
-- **Hackathon build (due 2026-12-10 09:30 IST):** only the scope in §9.2. Requirements outside §9.2 are presented as roadmap.
-- **Pilot build:** the full requirement set, following Stages 0–9 in §9.
+- **Hackathon build (due 2026-12-10 09:30 IST):** the session-only scope in §1.5 and §9.2.
+- **Later:** requirements marked *Out of scope* in §1.5 need an approved data-storage design first; the stages in §9 describe that larger build.
 
 ### 1.3 Definitions
 | Term | Meaning |
@@ -65,6 +72,34 @@ This document specifies the requirements for **RuralCare**, a multilingual web c
 - Digital Personal Data Protection Act, 2023 (India) and DPDP Rules, 2025
 - IRDAI health insurance master circulars (claim settlement timelines, standard exclusions)
 
+### 1.5 Requirement status (v1.4, session-only design)
+| Requirements | Status | Notes |
+|---|---|---|
+| FR-AUTH-1/2/3/6 login, roles, beneficiary login, idle timeout | Out of scope / by design | No accounts. Sessions expire after 30 min idle (FR-AUTH-6 intent) |
+| FR-AUTH-4 consent | **Built** | Checkbox before the first upload, enforced by the server; not recorded anywhere (nothing is stored) |
+| FR-AUTH-5 erasure | **Met by design** | Session data is erased on New chat, tab close, idle timeout or restart |
+| FR-BEN-1..3 beneficiary register | Out of scope | Needs storage |
+| FR-POL-1 upload policy | **Built** | PDF / JPG / PNG, several files of one policy |
+| FR-POL-2/4/6/7/8 manual entry, provider list, provenance, duplicates, versions | Out of scope | Need storage; the policy is read from the document each session |
+| FR-POL-5 find policy online | **Built** | Official-site discovery by name, portal page, OTP only on the insurer's site |
+| FR-OCR-1..6 extraction | **Built (OCR service)** | Fields + text chunks; review screen not shown (fields only feed the chat) |
+| FR-CTX-1/3 persistent case context | Replaced | In-memory session per customer |
+| FR-CTX-2/5 context pack, isolation | **Built** | Policy facts + retrieved chunks; every search scoped to one session |
+| FR-MED-1..3 medical reports | **Built** | Read by the OCR service; diagnosis, bill items, dates used by the chatbot |
+| FR-CLM-1..4 claim estimate | Replaced | Indicative estimate by the chatbot, steps and citations shown, disclaimer always |
+| FR-CLM-5 claim documents | **Built (from documents)** | Lists only documents named in the uploaded files |
+| FR-CLM-6/7 PDF export, crop/livestock | Out of scope | |
+| FR-CHAT-1/3/4/5/6/8 | **Built** | Chat, grounding, guardrail, simple language, streaming, source citations |
+| FR-CHAT-2 agent with tools | Partly | Retrieval + single grounded answer |
+| FR-CHAT-7/9 view toggle, feedback | Out of scope | |
+| FR-LANG-2/3 | **Built** | Replies in EN / TE / HI, glossary terms; UI labels in English |
+| FR-REM-1..4 reminders | Out of scope | Need stored policies |
+| FR-KB-1..3, FR-ADM-1..3 | Out of scope | No stored knowledge base or admin |
+| FR-AIG-1/2/5/7 | **Built (per module)** | Provider fallback, retries, PII placeholders, keys server-side |
+| NFR-SEC-2/3/7/8 storage encryption, retention, audit | Not applicable | Nothing is stored |
+| NFR-SEC-4 third-party AI | Applies | Documents go to Gemini / Groq: fictional or consented documents only |
+| §6 data model | Not used | Kept as reference for a future stored design |
+
 ---
 
 ## 2. Overall Description
@@ -74,19 +109,19 @@ RuralCare is a new, standalone system. It follows the Trust's internal stack:
 
 | Layer | Technology (pilot target) | Hackathon build (§9.2) |
 |---|---|---|
-| Frontend | React, Vite, JavaScript (ES6+), React Router, Zustand, Axios, Tailwind CSS, shadcn/ui, React Hook Form | Same, minus shadcn/ui (Tailwind only) |
+| Frontend | React, Vite, JavaScript (ES6+), React Router, Zustand, Axios, Tailwind CSS, shadcn/ui, React Hook Form | One static chat page served by the API (plain HTML/JS, Trust colours and fonts) |
 | API backend | Node.js, Express.js (includes the **AI gateway** module that calls external AI APIs) | Same |
-| AI providers (free tiers) | Google Gemini API (OCR/vision, chat, translation, embeddings), Groq (chat fallback), Bhashini and Sarvam AI (speech-to-text and text-to-speech for Indian languages) | Gemini + Groq. Voice through the browser Web Speech API |
-| Database | PostgreSQL with the `pgvector` extension | Same (Docker image `pgvector/pgvector:pg16`); vector search is a stretch goal |
-| Cache / queues / sessions | Redis (BullMQ for background jobs) | In-memory rate limiter and cache in the gateway; jobs run inline |
-| File storage | Cloudflare R2 (S3 API); MinIO locally for development | Local `uploads/` folder behind a `storage` module |
+| AI providers (free tiers) | Google Gemini API (OCR/vision, chat, translation, embeddings), Groq (chat fallback), Tavily (web search), Bhashini (translation fallback) | Gemini + Groq + Tavily; OCR service (pdfplumber, RapidOCR, Groq) |
+| Database | PostgreSQL with the `pgvector` extension | **None** — in-memory session store and vector search |
+| Cache / queues / sessions | Redis (BullMQ for background jobs) | In-memory sessions (30 min idle expiry); jobs run inline |
+| File storage | Cloudflare R2 (S3 API); MinIO locally for development | **None** — uploads are read in memory and dropped |
 
 ### 2.2 High-level architecture
 
 ```mermaid
 flowchart LR
   subgraph Browser
-    UI[React chatbot UI<br/>text + mic + camera upload]
+    UI[React chatbot UI<br/>text + camera upload]
   end
   UI -- HTTPS / SSE --> API[Node.js / Express API<br/>auth, RBAC, cases, policies,<br/>reminders, audit]
   API --> PG[(PostgreSQL + pgvector)]
@@ -96,14 +131,11 @@ flowchart LR
   subgraph EXT[Free-tier external APIs]
     GEM[Google Gemini API<br/>vision OCR + extraction, chat,<br/>translation, embeddings,<br/>search grounding]
     GROQ[Groq<br/>chat fallback - Llama / Qwen]
-    BH[Bhashini - Govt of India<br/>ASR, TTS, translation]
-    SV[Sarvam AI<br/>ASR / TTS fallback]
+    BH[Bhashini - Govt of India<br/>translation fallback]
   end
   GW --> GEM
   GW --> GROQ
   GW --> BH
-  GW --> SV
-  UI -. zero-cost fallback .-> WS[Browser Web Speech API<br/>speech in / out]
   API --> RULES[Claim estimation<br/>rules engine - deterministic]
 ```
 
@@ -111,7 +143,7 @@ flowchart LR
 | Role | Description | Main actions |
 |---|---|---|
 | **Field staff** | Trained volunteer with a smartphone or laptop, works in the field with poor connectivity | Registers beneficiaries, uploads documents, enters policies by hand, runs claim estimates, prints checklists, chats on the beneficiary's behalf |
-| **Beneficiary** | Low digital literacy, prefers Telugu or Hindi voice | Asks about their own policies by voice or text, sees renewal dates and checklists |
+| **Beneficiary** | Low digital literacy, prefers Telugu or Hindi | Asks about their own policies by text (or through field staff), sees renewal dates and checklists |
 | **Supervisor** | Trust coordinator | Reviews staff work, sees dashboards, manages reminders |
 | **Admin** | Trust IT or content owner | Manages users, the scheme and plan knowledge base, checklists, glossary and translations |
 
@@ -127,7 +159,7 @@ flowchart LR
 - **C-3** Must follow the DPDP Act 2023: explicit consent, purpose limitation, data minimisation, the right to erasure. Health and financial data are treated as sensitive.
 - **C-4** Field-assisted use is the main mode. Every screen must work when staff operate it for the beneficiary.
 - **C-5** All LLM output shown to users must come from the case context or the curated knowledge base. The model must not invent policy terms.
-- **C-6** Time: the hackathon build has about 18.5 hours (2026-12-09 15:00 to 2026-12-10 09:30 IST), with a feature freeze at 03:15. Simplifications in §9.2.2 must keep the same module interfaces (AI gateway, storage, rules engine), so the pilot can restore the full design without rewrites.
+- **C-6** Time: the hackathon build had about 18.5 hours (2026-12-09 15:00 to 2026-12-10 09:30 IST). Design decisions taken against this SRS are listed in §9.2.2.
 
 ### 2.6 Assumptions and dependencies
 - **A-1** When no document exists, staff collect policy details from the customer and enter them by hand.
@@ -156,7 +188,7 @@ flowchart TD
   I --> J[Upload medical bills / reports]
   J --> K[OCR + extraction<br/>diagnosis, procedure, line items, amounts]
   K --> L[Rules engine: indicative claimable amount<br/>+ missing-document checklist]
-  L --> M[Chatbot answers questions<br/>text or voice, in chosen language]
+  L --> M[Chatbot answers questions<br/>in chosen language]
   I --> M
   I --> N[Renewal reminders]
 ```
@@ -173,7 +205,7 @@ Priority: **M** = Must (MVP), **S** = Should, **C** = Could.
 | FR-AUTH-1 | Staff, supervisors and admins log in with email or phone + password. Passwords are hashed with Argon2. Access tokens are short-lived JWTs with refresh tokens in httpOnly cookies. | M |
 | FR-AUTH-2 | Role-based access: staff see only beneficiaries assigned to them or their village cluster; supervisors see their team; admins see everything. | M |
 | FR-AUTH-3 | Beneficiaries can log in for self-service with mobile number + OTP (needs an SMS gateway, see Open Question 1) or with a PIN that staff set. | S |
-| FR-AUTH-4 | Before any data is stored, the system records the beneficiary's consent: a notice is read aloud or shown in their language, consent is captured as a checkbox plus either a voice clip or staff attestation, with a timestamp and the staff ID. | M |
+| FR-AUTH-4 | Before any data is stored, the system records the beneficiary's consent: a notice is shown in their language (staff read it to the beneficiary where needed), consent is captured as a checkbox plus staff attestation, with a timestamp and the staff ID. | M |
 | FR-AUTH-5 | A beneficiary can withdraw consent. Their documents and personal data are then deleted within 7 days, and only an anonymised audit stub remains. | M |
 | FR-AUTH-6 | Sessions expire after 30 minutes of inactivity on shared devices. | M |
 
@@ -191,7 +223,7 @@ Priority: **M** = Must (MVP), **S** = Should, **C** = Could.
 | FR-POL-2 | **Without document:** a manual entry form with required fields — policy number, provider/scheme, registered mobile number — and optional fields: plan name, policy type, sum insured, balance SI, start date, end/renewal date, insured members, nominee, premium, agent/branch contact. | M |
 | FR-POL-3 | Policy types supported: health (individual/floater), government health scheme (PM-JAY, state schemes such as Aarogyasri), life, PMJJBY, accident/PMSBY, crop (PMFBY), livestock, other. | M |
 | FR-POL-4 | Provider and plan names are picked from an admin-maintained list (with "Other" allowed), so that coverage terms can be linked from the knowledge base. | M |
-| FR-POL-5 | **Optional public lookup:** after manual entry, the agent may search *public* web pages (insurer brochures, policy wordings, scheme guidelines) through Gemini's Google Search grounding to fill in general coverage terms for that plan. Results show source URLs and must be confirmed by staff before saving. The system never logs into portals and never sends the policy number or mobile number to a search engine. | S |
+| FR-POL-5 | **Agentic public lookup** (module `apps/api/src/policyResearch/`). Input: the provider / scheme name only (any name, free text). Policy number and mobile are optional; if given they are only used to block them from leaking into searches. **(a)** An LLM agent with tools (`web_search`, `fetch_url`, `record_findings`, `record_portal_access`, `finish`) searches and reads *public* official pages (insurer policy wordings, brochures, CIS, scheme guidelines, IRDAI) and returns the plan's general terms. Each term has a source URL, a quoted evidence line checked against the page text, and a confidence score. **(b)** It also finds the provider's official "download policy copy / policy status" page and returns step-by-step instructions. Staff follow these with the beneficiary: they type the policy number and mobile on the insurer's site, and the beneficiary's OTP is entered **only there**. The downloaded schedule is then uploaded for OCR (FR-OCR), which gives the customer's own details. **(c)** "Go to official site" works for **any provider name typed, with no fixed provider list**. The system searches for the provider's official website and accepts it only with independent signals: the domain matches the brand, the homepage shows an IRDAI registration (counted only when the site carries the brand) or the site is .gov.in/.nic.in, and no look-alike rival. Aggregators, brokers, news and social sites are excluded. It then finds the site's "download policy / e-card / customer login" page and redirects there in a new tab (no AI call; a few seconds the first time, cached after). When unsure (low confidence), staff choose from the candidate sites and are never auto-redirected. Redirects go only to that provider's own site (government schemes: any .gov.in/.nic.in host), so the endpoint cannot be used as an open redirect. Copy buttons are provided for the policy number and mobile. Rules: only provider, plan name and type go to the LLM and search; a PII guard blocks policy numbers, mobiles and Aadhaar-like numbers in any query or URL; terms not supported by a fetched page or a verbatim search snippet are rejected; all results need staff confirmation before saving (provenance `web_lookup`). The system never logs into portals and never receives OTPs. | M |
 | FR-POL-6 | Each policy field stores its **provenance**: `ocr`, `manual`, `web_lookup` or `kb_default`, plus a confidence score and a link to the source document or page. | M |
 | FR-POL-7 | Duplicate check: warn if the same policy number + provider already exists. | M |
 | FR-POL-8 | Edit history: every change to a policy is versioned with who, when and what changed. | M |
@@ -205,7 +237,7 @@ Priority: **M** = Must (MVP), **S** = Should, **C** = Could.
 | FR-OCR-4 | A **review screen** shows the document image beside the extracted fields. Fields below the confidence threshold (default 0.8) are highlighted. Nothing is saved to the case context until staff confirm. | M |
 | FR-OCR-5 | Multi-page PDFs and multiple photos of one policy are merged into one extraction. | M |
 | FR-OCR-6 | Processing runs as a background job. The user sees progress in the chat ("Reading your document… 2 of 3 pages"). | M |
-| FR-OCR-7 | Target: ≥ 95% field accuracy on the required fields for clear scans and ≥ 85% for phone photos, measured on the evaluation set (see Stage 9). | S |
+| FR-OCR-7 | Target: ≥ 95% field accuracy on the required fields for clear scans and ≥ 85% for phone photos, measured on the evaluation set (see Stage 8). | S |
 
 ### 4.5 Case context / session memory (FR-CTX)
 | ID | Requirement | Pri |
@@ -233,7 +265,7 @@ Priority: **M** = Must (MVP), **S** = Should, **C** = Could.
 ### 4.7 Chatbot (FR-CHAT)
 | ID | Requirement | Pri |
 |---|---|---|
-| FR-CHAT-1 | A web chat interface: message list, text box, mic button, camera/upload button, language switcher, and quick-reply chips (e.g. "My policies", "When is renewal?", "What documents for claim?", "Check my bill"). | M |
+| FR-CHAT-1 | A web chat interface: message list, text box, camera/upload button, language switcher, and quick-reply chips (e.g. "My policies", "When is renewal?", "What documents for claim?", "Check my bill"). | M |
 | FR-CHAT-2 | An agent with **function calling**, using Gemini Flash as the primary model and a Groq-hosted model (e.g. Llama 3.3 70B) as the fallback when Gemini is rate-limited. Both are called through the AI gateway with the same tool definitions. Tools: `get_case_context`, `list_policies`, `get_policy_terms`, `search_kb` (RAG), `search_beneficiary_docs` (RAG), `start_document_upload`, `run_claim_estimate`, `get_claim_checklist`, `get_renewals`, `explain_term`, `web_lookup_public` (staff only, FR-POL-5). | M |
 | FR-CHAT-3 | Answers must be grounded in tool results. When the answer is not in the case context or KB, the bot says it does not know and suggests contacting the insurer helpline (number from the policy or KB). | M |
 | FR-CHAT-4 | Guardrails: refuse product recommendations, comparisons ("which policy is better?"), purchase guidance and claim-approval promises, and redirect politely. Implemented as a system prompt plus an output classifier check. | M |
@@ -251,15 +283,7 @@ Priority: **M** = Must (MVP), **S** = Should, **C** = Could.
 | FR-LANG-3 | Strategy: Gemini understands and writes Telugu and Hindi directly, so the chat model is told to reply in the user's language and is given the glossary in the prompt so insurance terms are translated consistently. When the request falls back to a Groq model (weaker in Telugu), input and output pass through Bhashini translation instead. | M |
 | FR-LANG-4 | Knowledge-base articles are stored in all three languages (translated by machine, then reviewed by people). | S |
 
-### 4.9 Voice (FR-VOICE)
-| ID | Requirement | Pri |
-|---|---|---|
-| FR-VOICE-1 | Push-to-talk speech input in Telugu, Hindi and English. Audio is recorded in the browser (Opus/WebM), sent to the API and transcribed with Bhashini ASR (free). Fallback order: Sarvam Saaras (paid after free credits, about ₹30 per hour of audio), then Gemini audio input, then the browser's built-in Web Speech API (`te-IN`, `hi-IN`, `en-IN` in Chrome). | M |
-| FR-VOICE-2 | The transcript is shown to the user and can be edited before sending. | M |
-| FR-VOICE-3 | Bot replies can be played as speech with Bhashini TTS (fallback: Sarvam Bulbul, then the browser's `speechSynthesis` where a Telugu/Hindi voice is installed), with an auto-play setting per user. Synthesised audio for repeated phrases (greetings, disclaimers, checklist items) is cached in R2 to save quota. Numbers, dates and amounts are spoken naturally (e.g. "₹1,50,000" → "ఒక లక్ష యాభై వేల రూపాయలు"). | M |
-| FR-VOICE-4 | Audio files are not stored after transcription unless they are a consent recording (FR-AUTH-4). | M |
-
-### 4.10 Renewal reminders (FR-REM)
+### 4.9 Renewal reminders (FR-REM)
 | ID | Requirement | Pri |
 |---|---|---|
 | FR-REM-1 | A daily job finds policies whose renewal or end date is 30, 15, 7 or 1 day away, and policies that lapsed within the grace period. | M |
@@ -267,7 +291,7 @@ Priority: **M** = Must (MVP), **S** = Should, **C** = Could.
 | FR-REM-3 | Optional outbound channels: SMS through a configurable gateway, or email. Channels are pluggable because they have a cost. | C |
 | FR-REM-4 | Government scheme renewal windows (e.g. PMJJBY/PMSBY auto-debit before 31 May, PMFBY seasonal enrolment cut-offs) are seeded in the KB and remind all enrolled beneficiaries. | S |
 
-### 4.11 Knowledge base and admin (FR-KB, FR-ADM)
+### 4.10 Knowledge base and admin (FR-KB, FR-ADM)
 | ID | Requirement | Pri |
 |---|---|---|
 | FR-KB-1 | Admin CRUD for providers, plans, scheme rules (coverage, exclusions, sub-limits, waiting periods, claim deadlines), claim checklists per claim type, network/empanelled hospitals, the IRDAI non-payable items list, and the glossary (EN/TE/HI). | M |
@@ -277,16 +301,16 @@ Priority: **M** = Must (MVP), **S** = Should, **C** = Could.
 | FR-ADM-2 | Dashboard: beneficiaries onboarded, policies captured, claims prepared, renewals due, OCR accuracy (from staff corrections), chatbot feedback. | S |
 | FR-ADM-3 | Audit log viewer: every view or change of beneficiary data, with user, time and action. | M |
 
-### 4.12 AI gateway (FR-AIG)
+### 4.11 AI gateway (FR-AIG)
 | ID | Requirement | Pri |
 |---|---|---|
-| FR-AIG-1 | All AI calls go through one Node module with a common interface per capability: `extractDocument`, `chat` (streaming + tools), `embed`, `translate`, `transcribe`, `synthesize`, `searchPublic`. Each capability has an ordered provider list set in config. | M |
+| FR-AIG-1 | All AI calls go through one Node module with a common interface per capability: `extractDocument`, `chat` (streaming + tools), `embed`, `translate`, `searchPublic`. Each capability has an ordered provider list set in config. | M |
 | FR-AIG-2 | Per-provider rate limiting in Redis (token bucket per RPM and per-day counters), set just below each free tier's limits. When a provider returns 429 or its daily quota is used up, the gateway moves to the next provider in the list. | M |
 | FR-AIG-3 | Long jobs (document extraction, KB ingestion) go through a BullMQ queue so bursts are spread out within rate limits instead of failing. | M |
-| FR-AIG-4 | Caching: identical document hashes reuse earlier extraction results; repeated KB questions reuse cached answers per language; TTS audio for fixed phrases is cached. | M |
+| FR-AIG-4 | Caching: identical document hashes reuse earlier extraction results; repeated KB questions reuse cached answers per language. | M |
 | FR-AIG-5 | PII minimisation before text-only calls: mobile numbers, policy numbers, Aadhaar fragments and names in chat prompts are replaced with placeholders (`<MOBILE_1>`, `<POLICY_1>`) and restored in the reply. Document images cannot be masked, so extraction calls send the image as is (see NFR-SEC-4). | M |
 | FR-AIG-6 | Every AI call is logged with provider, model, latency, tokens, success/fallback, and no prompt content. The admin dashboard shows daily quota use per provider. | S |
-| FR-AIG-7 | API keys live only on the server (environment secrets). The browser never calls a paid or keyed provider directly; the only browser-side AI is the Web Speech fallback. | M |
+| FR-AIG-7 | API keys live only on the server (environment secrets). The browser never calls an AI provider directly. | M |
 
 ---
 
@@ -309,9 +333,8 @@ Priority: **M** = Must (MVP), **S** = Should, **C** = Could.
 |---|---|
 | NFR-PERF-1 | Chat: first token within 3 s (p90) for text questions when the provider is not rate-limited. |
 | NFR-PERF-2 | Policy extraction: ≤ 20 s per page (p90) when not rate-limited. When queued, the user sees their queue position. |
-| NFR-PERF-3 | Speech-to-text ≤ 4 s for a 10 s clip. TTS starts playing ≤ 3 s after the reply text is ready. |
 | NFR-PERF-4 | Capacity is bounded by free-tier quotas, not servers. Target: the pilot load in A-5 without users seeing failures. The gateway reports when daily quota use passes 80% so the Trust can decide on a paid tier. |
-| NFR-PERF-5 | Degraded mode when all AI providers are out of quota: manual policy entry, saved checklists, renewal dates and the rules-based estimate (with manually entered bill totals) keep working; only chat, OCR and voice pause. |
+| NFR-PERF-5 | Degraded mode when all AI providers are out of quota: manual policy entry, saved checklists, renewal dates and the rules-based estimate (with manually entered bill totals) keep working; only chat and OCR pause. |
 | NFR-PERF-6 | Page weight: first load ≤ 300 KB gzipped JS. Works on 3G (about 400 kbps). |
 
 ### 5.3 Usability and accessibility (NFR-USE)
@@ -327,7 +350,7 @@ Priority: **M** = Must (MVP), **S** = Should, **C** = Could.
 
 ### 5.5 Maintainability (NFR-MNT)
 - Monorepo, Docker Compose for local development, GitHub Actions CI (lint, unit tests, build).
-- AI models are behind a provider interface so any model (OCR, LLM, ASR, TTS) can be swapped by configuration.
+- AI models are behind a provider interface so any model (OCR, LLM, embeddings, translation) can be swapped by configuration.
 - OpenAPI spec for the Node API. AI gateway adapters have contract tests with recorded provider responses so CI does not use free-tier quota.
 
 ### 5.6 AI quality (NFR-AI)
@@ -379,10 +402,12 @@ POST   /beneficiaries/:id/consent DELETE /beneficiaries/:id   (erasure)
 POST   /documents (multipart/tus) GET  /documents/:id/url
 POST   /policies                  PATCH /policies/:id
 POST   /policies/:id/confirm-extraction
+POST   /policy-research           (staff only; JSON or SSE progress; FR-POL-5)
+GET    /policy-research/portal?provider=<any name>   GET /policy-research/portal/:site/open  (302 to that provider's own site only)
+POST   /policy-research/portal/confirm             POST /policy-research/portal/:site/verify
 POST   /claim-cases               POST /claim-cases/:id/estimate
 GET    /claim-cases/:id/checklist GET  /claim-cases/:id/export.pdf
 POST   /chat/sessions             POST /chat/sessions/:id/messages  (SSE stream)
-POST   /voice/transcribe          POST /voice/synthesize
 GET    /reminders?due_within=7d
 /admin/*  (providers, plans, checklists, glossary, kb-docs, users)
 ```
@@ -393,8 +418,6 @@ extractDocument(file, schema)        -> JSON matching schema + confidences
 chat(messages, tools, {stream})      -> streamed tokens + tool calls
 embed(texts[])                       -> vectors (768-d)
 translate(text, src, tgt)            -> text
-transcribe(audio, langHint)          -> transcript + detected language
-synthesize(text, lang, voice)        -> audio/ogg (cached)
 searchPublic(query, allowDomains)    -> results with source URLs
 ```
 Each function picks the first provider in its configured list that has quota left (FR-AIG-1/2).
@@ -405,14 +428,13 @@ Each function picks the first provider in its configured list that has quota lef
 | Policy & medical document OCR + extraction | Gemini Flash (vision, structured JSON output) | Groq vision model → Tesseract.js (text only) | Gemini free tier: roughly 5–15 requests/min per project, daily caps set per model in AI Studio |
 | Chat agent with tools | Gemini Flash | Groq (Llama 3.3 70B / Qwen) → OpenRouter free models | Groq free tier: per-model daily request and token caps (reportedly being cut further from mid-December 2026) |
 | Translation (EN↔TE/HI) | Gemini (inside the chat reply) | Bhashini NMT | Bhashini is free; keys issued after approval by the Digital India BHASHINI Division |
-| Speech-to-text | Bhashini ASR | Sarvam Saaras → Gemini audio → browser Web Speech API | Sarvam: ₹100 free credits for new accounts, then about ₹30 per audio hour |
-| Text-to-speech | Bhashini TTS | Sarvam Bulbul → browser `speechSynthesis` | Sarvam Bulbul about ₹15–30 per 10,000 characters after credits |
 | Embeddings | Gemini embedding model | — (store vectors once) | One-time cost at ingestion |
-| Public web lookup | Gemini Google Search grounding | — | Grounded requests have their own daily free allowance |
+| Public web lookup (agent search) | Tavily Search API (free plan, no card; verbatim snippets) | Gemini Google Search grounding | Tavily: 1 credit per basic search, monthly free credits. Gemini grounded requests have their own daily free allowance |
+| Public web lookup (agent reasoning) | Gemini Flash (function calling) | Groq (Llama 3.3 70B) | About 6–12 LLM calls per lookup |
 | Vector store | pgvector (self-run, free) | — | — |
 | Agent loop | Plain function-calling loop in Node | Vercel AI SDK or LangChain.js | — |
 
-> **Why this mix:** Gemini covers OCR, chat, Telugu/Hindi and embeddings with one key, which keeps the build simple. Bhashini is free and tuned for Indian-language speech. Groq and the browser speech APIs keep the app working when a quota runs out.
+> **Why this mix:** Gemini covers OCR, chat, Telugu/Hindi and embeddings with one key, which keeps the build simple. Bhashini is a free translation fallback for Indian languages. Groq keeps chat working when the Gemini quota runs out.
 >
 > **Moving off free tiers later:** switching to a paid tier, or to the self-hosted open-source stack from v1.0 of this SRS, is a config change in the gateway.
 
@@ -447,7 +469,7 @@ Each stage ends with a working, demoable build. Week estimates assume a team of 
 - Monorepo: `apps/web` (React/Vite), `apps/api` (Express), `infra/` (Docker Compose: Postgres+pgvector, Redis, MinIO).
 - Tailwind + shadcn/ui setup, i18n skeleton (react-i18next) with EN/TE/HI.
 - Auth (FR-AUTH-1/2/6), RBAC middleware, audit-log middleware, CI.
-- Sign up for API keys: Gemini (AI Studio), Groq, Sarvam. **Apply for Bhashini on day 1**, because approval takes time.
+- Sign up for API keys: Gemini (AI Studio), Groq, Tavily. Apply for Bhashini (translation fallback) on day 1, because approval takes time.
 - AI gateway skeleton with Redis rate limiter and provider fallback (FR-AIG-1/2/7).
 - **Exit:** staff can log in, an empty chat page renders in 3 languages, and the gateway answers a test prompt through Gemini and falls back to Groq.
 
@@ -489,16 +511,12 @@ Each stage ends with a working, demoable build. Week estimates assume a team of 
 - Native-speaker review of UI strings, glossary and top 50 bot answers.
 - **Exit:** the same Stage 4/5 demo works end-to-end in Telugu and in Hindi.
 
-### Stage 7 — Voice (week 10)
-- Browser recording (MediaRecorder), Bhashini ASR/TTS with Sarvam and Web Speech fallbacks, TTS phrase cache, number/date normalisation for speech (FR-VOICE-1..4).
-- **Exit:** a beneficiary asks "నా పాలసీ ఎప్పుడు రెన్యూ చేయాలి?" by voice and hears the answer spoken back.
-
-### Stage 8 — Reminders and dashboards (week 11)
+### Stage 7 — Reminders and dashboards (week 10)
 - Daily renewal job, staff "due this week" view, chat banners, scheme-window reminders (FR-REM-1..4).
 - Supervisor/admin dashboard and audit viewer (FR-ADM-2/3).
 - **Exit:** policies expiring within 7 days appear in the dashboard and in the beneficiary's chat.
 
-### Stage 9 — Hardening, evaluation and pilot (weeks 12–13)
+### Stage 8 — Hardening, evaluation and pilot (weeks 11–12)
 - Security review (NFR-SEC), quota/load test against free-tier limits (NFR-PERF-4/5), backup/restore drill.
 - Decide on free vs. paid AI tier for real beneficiary data (NFR-SEC-4c) before go-live.
 - Run the evaluation set and fix until the NFR-AI gates pass. Red-team the guardrails and prompt injection.
@@ -515,89 +533,46 @@ flowchart LR
   S3 --> S4
   S4 --> S5[5 Medical OCR + estimator]
   S4 --> S6[6 Telugu / Hindi]
-  S6 --> S7[7 Voice]
-  S1 --> S8[8 Reminders + dashboards]
-  S5 --> S9[9 Hardening + pilot]
-  S7 --> S9
-  S8 --> S9
+  S1 --> S7[7 Reminders + dashboards]
+  S5 --> S8[8 Hardening + pilot]
+  S6 --> S8
+  S7 --> S8
 ```
-Stages 2 and 3 can run in parallel. Stage 8 can start once Stage 1 is done.
+Stages 2 and 3 can run in parallel. Stage 7 can start once Stage 1 is done.
 
-### 9.2 Hackathon build (binding: 2026-12-09 15:00 → 2026-12-10 09:30 IST)
+### 9.2 Hackathon build (as delivered, 2026-12-10)
 
-#### 9.2.1 Demo scope (definition of done)
-One end-to-end story in under 5 minutes, using fictional data only (A-6, NFR-SEC-4c):
-
-| # | Demo step | Requirements covered |
+#### 9.2.1 Demo (about 2 minutes, fictional files in `samples/`)
+| # | Step | Requirements |
 |---|---|---|
-| 1 | Staff logs in and picks a language (EN / TE / HI) | FR-AUTH-1, FR-LANG-1 |
-| 2 | Registers beneficiary "Lakshmi Devi" (fictional) and records consent | FR-BEN-1/2, FR-AUTH-4 |
-| 3 | Uploads a photo of a PM-JAY card / policy schedule → Gemini extraction → review screen → confirm | FR-POL-1/6, FR-OCR-1..4 |
-| 4 | Adds a second (private health) policy by hand | FR-POL-2/3/4/7 |
-| 5 | Asks in Telugu "నా పాలసీ ఏమి కవర్ చేస్తుంది?" → grounded answer with source chip | FR-CHAT-1/2/3/5/6/8, FR-LANG-2/3, FR-CTX-1/2/5 |
-| 6 | Uploads a hospital bill → line-by-line indicative estimate + missing-documents checklist + disclaimer | FR-MED-1..3, FR-CLM-1..5 |
-| 7 | Asks "Which policy should I buy?" → polite refusal | FR-CHAT-4, C-1 |
-| 8 | Asks a question by voice in Hindi → answer read aloud | FR-VOICE-1/2/3 (browser path) |
-| 9 | Shows the "renewal due in 7 days" banner and the staff list | FR-REM-1/2 |
+| 1 | **Find policy** → "Manipal Cigna" → opens the insurer's official customer login page | FR-POL-5 |
+| 2 | **Policy** → consent → `1_policy_synthetic.pdf` read by the OCR service | FR-AUTH-4, FR-POL-1, FR-OCR |
+| 3 | **Reports** → discharge summary + bill, lab report photo | FR-MED-1..3 |
+| 4 | "Was my room rent within the limit?" / "How much may be paid?" → cited answer, indicative estimate | FR-CHAT-3/6/8, FR-CLM (replaced) |
+| 5 | Same question in Telugu → Telugu answer with English terms in brackets | FR-LANG-2/3, FR-CHAT-5 |
+| 6 | "Which policy should I buy?" → refused | FR-CHAT-4, C-1 |
+| 7 | **New chat** → the customer's data is gone | FR-AUTH-5 (by design) |
 
-Also in the build: the AI gateway with Gemini → Groq fallback, 429 handling and a cache by file hash (FR-AIG-1/2/4/7), PII masking of chat text (FR-AIG-5), and an audit log of data changes (FR-ADM-3, table only).
-
-#### 9.2.2 Deliberate simplifications (to be reversed in the pilot)
-| SRS requirement | Hackathon build | Pilot action |
+#### 9.2.2 Design decisions against this SRS
+| SRS | Delivered | Why |
 |---|---|---|
-| Redis sessions, rate limits, cache (FR-CTX-3, FR-AIG-2/4) | In-memory in the API process | Move to Redis; same gateway interface |
-| BullMQ jobs (FR-AIG-3, FR-OCR-6) | Extraction runs inline; UI shows a spinner | Add the queue and progress events |
-| R2 / MinIO, signed URLs (NFR-SEC-2) | Local `uploads/` folder behind a `storage` module | Swap the storage adapter |
-| pgvector RAG over KB PDFs (FR-KB-2, `search_kb`) | Structured KB seed in Postgres + keyword `search_kb`. pgvector is a stretch goal | Ingest and embed the KB docs |
-| Bhashini / Sarvam ASR and TTS (FR-VOICE-1/3) | Browser Web Speech API (`te-IN`, `hi-IN`, `en-IN`) and `speechSynthesis` | Add the providers to the gateway once keys arrive |
-| Argon2 hashing (FR-AUTH-1) | bcryptjs, a single seeded staff user | Argon2 + user management |
-| Column encryption, ClamAV, tus uploads (NFR-SEC-3/5, NFR-REL) | Not built | Security hardening stage |
-| PDF export (FR-CLM-6) | Print stylesheet + `window.print()` | Server-side PDF |
-| shadcn/ui | Tailwind only | Optional |
+| Stored case context, Postgres/pgvector, Redis (FR-CTX-1/3, FR-KB-2) | In-memory session per customer | Data privacy: nothing stored |
+| Login, roles, registers, reminders, dashboards | Not built | Need storage / accounts |
+| Deterministic claim engine (FR-CLM-1) | Indicative estimate by the chatbot, steps cited | Team decision |
+| Gemini extraction in the gateway (FR-OCR-1) | Team OCR service (pdfplumber → RapidOCR → Groq), used for policies and medical reports | Already built and tested |
+| Bhashini / Sarvam voice | Removed (v1.3) | Text-only |
 
 #### 9.2.3 Repo layout
 ```
-apps/api/src/{ai,rules,routes,db}   Express API: AI gateway, rules engine, routes, schema + seed KB
-apps/web/src/{pages,components,i18n} React + Vite + Tailwind + react-i18next (en/te/hi)
-infra/docker-compose.yml             Postgres (pgvector) only
-samples/                             fictional policy card, policy schedule, hospital bill
-.env.example                         GEMINI_API_KEY, GROQ_API_KEY, DATABASE_URL, JWT_SECRET
+apps/api/src/server.js          server: chat page + APIs
+apps/api/src/caseChat/          session chatbot (consent, ingest, retrieval, answers, chat page)
+apps/api/src/policyResearch/    find policy (official-site discovery) + plan-terms research agent
+vishnu-ocr-with-pdfplumber-for-pdf/   OCR service (Python)
+samples/                        fictional test documents
 ```
 
-#### 9.2.4 Timeline (IST) and checkpoints
-| Time | Phase | Checkpoint |
-|---|---|---|
-| 15:00–15:45 | **P0 Setup:** API keys, monorepo scaffold, Docker Postgres, `/health`, Vite shell | App and API both run |
-| 15:45–18:00 | **P1 Data + CRUD:** schema, seed KB (PM-JAY, Aarogyasri, 1 private insurer, checklists, IRDAI non-payables, glossary), login, beneficiaries, consent, manual policy form + validation, i18n skeleton | 18:00: register a beneficiary and add a manual policy in the UI |
-| 18:00–20:00 | **P2 Gateway + policy OCR:** Gemini vision with `responseSchema`, Groq fallback, hash cache, review screen | 20:00: sample policy photo → confirmed policy |
-| 20:00–20:45 | Dinner, merge to `main`, smoke test | — |
-| 20:45–23:30 | **P3 Chatbot:** function-calling loop, SSE, grounded system prompt, guardrails, quick replies, PII masking | 23:30: EN + TE grounded answers; "buy" question refused |
-| 23:30–02:00 | **P4 Bills + estimator:** bill schema, rules engine (§8) with unit tests, checklist generator, estimate card, disclaimer in 3 languages | 02:00: bill → estimate + missing documents |
-| 02:00–03:15 | **P5 Voice + reminders:** mic + speak buttons, renewals 30/15/7/1 days, banner, print view | — |
-| **03:15** | **Feature freeze** (bug fixes only after this) | — |
-| 03:15–06:15 | Rest (in shifts) | — |
-| 06:15–08:15 | **P6 Demo prep:** rehearse 3 times, pre-warm the extraction cache with the sample files, record a backup video, README, 5-slide deck | — |
-| 08:15–09:15 | Buffer; push and tag `v-demo` | — |
-| 09:30 | Submit / present | — |
-
-If a phase misses its checkpoint by more than 45 minutes, drop its stretch items (§9.2.6) and move on.
-
-#### 9.2.5 Team split
-| Track | Responsibilities |
-|---|---|
-| A — Backend core | Schema, seed loading, auth, beneficiary/policy/document/claim/reminder APIs, README |
-| B — AI | Gateway + provider adapters, extraction schemas, agent loop, SSE, prompts, guardrails, PII masking, TE/HI prompt tuning |
-| C — Frontend | Shell, forms, review screen, chat UI, estimate card, checklist, mic/speaker, banner, print view |
-| D — Rules, content, demo | KB seed content and glossary, fictional sample documents, rules engine + tests, red-team prompts, demo script, slides, backup video |
-
-Tracks agree on three interfaces at 15:30: the extraction JSON schema, the `policy.terms_json` shape, and the estimator input/output.
-
-#### 9.2.6 Cut order (if behind)
-1. pgvector RAG (stretch only) → 2. print view → 3. staff/beneficiary view toggle (FR-CHAT-7) and feedback (FR-CHAT-9) → 4. Groq fallback for vision (keep it for chat) → 5. Hindi UI strings (keep Hindi chat replies) → 6. voice output (keep voice input).
-
-**Never cut:** the review screen before saving, disclaimers, the no-recommendation guardrail, the rules engine, and consent capture.
-
----
+#### 9.2.4 Run
+`npm run ocr` (OCR service, port 8001) and `npm start` (http://localhost:4100). See README.md.
 
 ## 10. Risks and Mitigations
 | Risk | Impact | Mitigation |
@@ -609,10 +584,12 @@ Tracks agree on three interfaces at 15:30: the extraction JSON schema, the `poli
 | Free-tier rate limits hit during a demo or busy day | Chat/OCR stop | Provider fallback chain, queueing, caching, degraded mode (NFR-PERF-5), quota alerts at 80% |
 | Free-tier terms or limits change without notice | Features break or cost appears | All providers behind the gateway; switch provider or move to paid tier by config |
 | Free-tier providers may use submitted data for training | Privacy / DPDP risk for health data | Sample data only in pilot, PII masking, clear consent notice, paid tier or self-hosting before real rollout (NFR-SEC-4) |
-| Bhashini approval delay | No Indian-language voice | Apply in Stage 0; Sarvam credits and browser Web Speech as interim |
+| Bhashini approval delay | No translation fallback for the Groq path | Gemini translates directly in the reply (FR-LANG-3); apply for Bhashini in Stage 0 |
 | Sensitive health data breach | Severe | Encryption, RBAC, audit, DPDP compliance, minimal retention, PII masking before AI calls |
 | Scheme rules change | Stale answers | Admin-editable KB with "last reviewed" dates; quarterly content review |
-| Hackathon schedule overrun | Incomplete demo | Checkpoints with 45-minute slip rule, fixed cut order (§9.2.6), feature freeze at 03:15 |
+| Redirect sends a beneficiary to a fake / look-alike insurer site | Phishing, OTP theft | Official-site discovery needs brand-matching domain + IRDAI registration or .gov.in + no rival; aggregators and look-alikes excluded; low confidence → staff choose, no auto-redirect; redirects limited to the provider's own site; OTP never entered in RuralCare |
+| Insurer sites block bots or are unreachable | Lookup returns few terms | Agent skips blocked sites (no evasion; honest User-Agent), tries other official sources and verbatim search snippets, returns `partial`; customer's own details still come from the downloaded policy PDF |
+| Hackathon schedule overrun | Incomplete demo | Scope cut to the session-only chatbot (§1.5); demo script and fictional samples ready (§9.2.1) |
 | Rate limit or bad Wi-Fi during the live demo | Demo fails on stage | Pre-warmed extraction cache, Groq chat fallback, phone hotspot, recorded backup video |
 
 ---
@@ -624,4 +601,4 @@ Tracks agree on three interfaces at 15:30: the extraction JSON schema, the `poli
 4. **Priority schemes:** which states and insurers matter most (Telangana Aarogyasri, AP Dr. NTR Vaidya Seva, specific private insurers)? This sets the seed KB.
 5. **Outbound reminders:** is SMS or WhatsApp in budget, or are in-app reminders plus staff follow-up enough?
 6. **Sample data:** can the Trust share anonymised policy documents and medical bills for the evaluation set?
-7. ~~**Timeline:** is this a hackathon build (use §9.2) or a full 13-week project?~~ **Resolved (v1.2):** hackathon build due 2026-12-10 09:30 IST per §9.2. The 13-week plan applies to the pilot.
+7. ~~**Timeline:** is this a hackathon build (use §9.2) or a full 12-week project?~~ **Resolved (v1.2):** hackathon build due 2026-12-10 09:30 IST per §9.2. The 12-week plan applies to the pilot.

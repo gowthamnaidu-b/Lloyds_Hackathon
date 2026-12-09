@@ -44,7 +44,7 @@ VISION_CROSSCHECK = True
 
 # --- Per-run logs (see runlog.py) ---
 RUNS_DIR = Path(__file__).parent / "runs"
-RUN_LOG_CONTENT = True   # also write document text, prompts, Groq replies, extracted values (personal data!)
+RUN_LOG_CONTENT = False  # RuralCare is session-only: never write document text, prompts, replies or extracted values to disk
 RUNS_KEEP = 200          # newest run folders kept; older ones are deleted
 
 # --- Cache (keyed by SHA-256 of the file) ---
