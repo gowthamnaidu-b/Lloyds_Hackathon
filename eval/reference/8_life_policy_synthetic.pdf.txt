@@ -1,0 +1,27 @@
+DEMO JEEVAN LIFE INSURANCE CO. LTD (FICTIONAL)
+Demo Guaranteed Income Plan - a non-linked, non-participating individual savings LIFE insurance plan
+Policy Schedule
+Policy Number | DJL-55120934
+Policyholder and Life Assured | Suresh Babu Demo, age 34
+Mobile | 98480 22311
+Policy Commencement Date | 15/02/2025
+Policy Term | 12 years
+Premium Paying Term | 8 years
+Annual Premium | Rs. 60,000
+Maturity Date | 15/02/2037
+Sum Assured on Death | Rs. 6,00,000
+Guaranteed Income (after maturity) | Rs. 45,000 per year for 15 years
+Nominee | Anitha Demo (Wife)
+Customer care (toll free) | 1800-222-0101
+
+PART C - BENEFITS
+C1 Death benefit: If the Life Assured dies during the policy term while the policy is in force, the Sum Assured on Death (the higher of 10 times the annual premium, or 105% of premiums paid) is paid to the nominee and the policy ends.
+C2 Income benefit: If the Life Assured is alive at the end of the policy term and all premiums are paid, the Guaranteed Income is paid every year for 15 years starting one year after the Maturity Date.
+C3 Return of premium: At the end of the income period, the total of the annual premiums paid is returned.
+C4 Riders: No rider has been opted for under this policy.
+This plan does not provide hospitalisation, surgery or medical-expense benefits.
+PART D - PREMIUMS AND GRACE PERIOD
+D1 Grace period: 30 days for yearly premiums. If a premium is not paid by the end of the grace period, the policy lapses. A lapsed policy can be revived within 5 years from the first unpaid premium.
+PART E - CLAIMS
+E1 Death claim documents: claim form, death certificate, policy document, nominee's photo ID and bank details, and medical records for deaths within 3 years of the policy start.
+E2 Free look period: 30 days from receipt of the policy document.

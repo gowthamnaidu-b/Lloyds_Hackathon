@@ -1,0 +1,26 @@
+DEMO SUNRISE ORTHO HOSPITAL - DISCHARGE SUMMARY
+Patient | Venkat Rao Demo | Age / Sex | 56 / Male
+IP No. | SOH-IP-26-0912 | Insurance | Demo Bharat General, DBG/FF/2026/77812, member DBG-M-1002
+Admission | 05/09/2026 | Discharge | 10/09/2026
+Room | Single room, Rs. 3,000 per day | Consultant | Dr. K. Demo (Orthopaedics)
+Diagnosis
+Primary osteoarthritis, right knee, grade IV (Kellgren-Lawrence). Known case of bilateral knee osteoarthritis for 5 years (since 2021), on painkillers.
+Procedure
+Right total knee replacement (TKR) on 06/09/2026 under spinal anaesthesia. Implant: cemented knee prosthesis.
+Course and condition at discharge
+Uneventful recovery. Walking with walker. Stable.
+Advice
+Physiotherapy daily for 6 weeks. Review after 2 weeks for suture removal.
+
+DEMO SUNRISE ORTHO HOSPITAL - FINAL BILL No. SOH/26/5531
+Item | Amount (Rs.)
+Room charges (single room, 5 days x Rs. 3,000) | 15,000
+Surgeon and anaesthetist fees | 60,000
+Operation theatre charges | 35,000
+Knee implant (prosthesis) | 1,10,000
+Medicines and consumables | 38,500
+Investigations (X-ray, blood tests, ECG) | 12,000
+Physiotherapy in hospital | 6,000
+Non-medical items (registration, attendant kit) | 2,500
+TOTAL BILL AMOUNT | Rs. 2,79,000
+Payment mode: paid by patient (reimbursement claim to be filed).

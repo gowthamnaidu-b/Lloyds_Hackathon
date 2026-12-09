@@ -1,0 +1,35 @@
+# RuralCare: one command runs everything.
+#   cp .env.example .env      # add the API keys (and, optionally, the WhatsApp sender)
+#   docker compose up --build -d
+#   open http://localhost:4100
+# Nothing about customers is stored: sessions live in the api container's memory only.
+
+services:
+  ocr:
+    build: ./ocr
+    env_file: .env          # GROQ_API_KEY
+    restart: unless-stopped
+    # not published on the host: only the api container calls it (it has no login of its own)
+
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    env_file: .env
+    environment:
+      OCR_SERVICE_URL: http://ocr:8001
+      HOST: 0.0.0.0
+      PORT: 4100
+    ports:
+      # 127.0.0.1 = this computer only. To let phones on the Trust's network use it, set
+      # RURALCARE_BIND=0.0.0.0 in .env (keep it behind the Trust's network: there is no login).
+      - "${RURALCARE_BIND:-127.0.0.1}:${RURALCARE_PORT:-4100}:4100"
+    volumes:
+      - providers:/app/apps/api/data   # insurer → official website (public info), kept across restarts
+    depends_on:
+      ocr:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  providers:

@@ -44,3 +44,17 @@ def test_rejects_unsupported_file_type():
 def test_rejects_too_many_files():
     files = [("files", (f"{i}.pdf", pdf_bytes(), "application/pdf")) for i in range(config.MAX_UPLOAD_FILES + 1)]
     assert client.post("/extract", files=files).status_code == 422
+
+
+def test_summary_pdf_is_rendered_in_memory_with_indian_scripts_and_escaped_text():
+    md = ("## Policy at a glance\n- **Sum insured:** Rs. 3,00,000\n## ದಾಖಲೆಗಳು (Documents)\n1. Claim form\n"
+          "<b onclick=x>not markup</b>\nThis is only a guide. The insurer/TPA decides the final claim.")
+    r = client.post("/render/summary-pdf", json={"markdown": md, "subtitle": "Demo Bharat · DBG/FF/2026/77812"})
+    assert r.status_code == 200 and r.headers["content-type"] == "application/pdf"
+    doc = fitz.open("pdf", r.content)
+    text = doc[0].get_text()
+    assert "Claim summary" in text and "DBG/FF/2026/77812" in text and "Rs. 3,00,000" in text
+    assert "<b onclick=x>not markup</b>" in text              # model text is escaped, never interpreted
+    assert any("Kannada" in f[3] for f in doc[0].get_fonts())  # the Kannada heading got a Kannada font
+    assert len(r.content) < 200_000
+    assert client.post("/render/summary-pdf", json={"markdown": ""}).status_code == 422

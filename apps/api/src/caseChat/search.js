@@ -29,7 +29,7 @@ export function cosine(a, b) {
 function bm25Scores(chunks, query, k1 = 1.4, b = 0.75) {
   const q = [...new Set(tokenize(query))];
   if (!q.length || !chunks.length) return chunks.map(() => 0);
-  const docs = chunks.map((c) => tokenize(c.text));
+  const docs = chunks.map((c) => tokenize(`${c.heading ?? ""} ${c.text}`));
   const avg = docs.reduce((s, d) => s + d.length, 0) / docs.length || 1;
   const df = new Map(q.map((t) => [t, docs.filter((d) => d.includes(t)).length]));
   return docs.map((d) => {
@@ -81,4 +81,42 @@ export function hybridSearch(chunks, { query, queryVector = null, k = 6, perDoc 
     if (out.length >= k) break;
   }
   return out;
+}
+
+/**
+ * Which passages go into the prompt for one question.
+ * - The whole case fits in `budget` characters (most cases: a policy schedule and a few reports):
+ *   send everything, policy first, in reading order. No search can then miss the one line that
+ *   matters (a waiting period on page 3, a co-pay condition, an item on a bill).
+ * - Otherwise (long policy wordings): the policy schedule (this customer's own numbers and dates)
+ *   always goes in; the medical reports go in whole if they are small, else their best matches;
+ *   the rest of the budget is filled with the best policy passages.
+ * @returns {{ mode: "all"|"search", hits: object[] }}
+ */
+const SCHEDULE_RE = /policy schedule|schedule of (?:benefits|insurance)|certificate of insurance|policy details/i;
+
+export function selectContext(chunks, { query, queryVector = null, budget = 16000, medicalWhole = 6000, maxPolicyHits = 10, scheduleBudget = 4000 }) {
+  const size = (list) => list.reduce((n, c) => n + c.text.length, 0);
+  const policyFirst = (a, b) => (a.kind === "medical") - (b.kind === "medical");
+  if (size(chunks) <= budget) return { mode: "all", hits: [...chunks].sort(policyFirst) };
+
+  const medical = chunks.filter((c) => c.kind === "medical");
+  const picked = size(medical) <= medicalWhole ? medical : hybridSearch(medical, { query, queryVector, k: 4, perDoc: 2 });
+  let used = size(picked);
+  const policy = [];
+  // Questions like "when does it mature?" are answered by the schedule, which keyword search over
+  // a 30-page wording rarely ranks first.
+  for (const c of chunks) {
+    if (c.kind === "medical" || !SCHEDULE_RE.test(`${c.heading ?? ""}\n${c.text.slice(0, 300)}`)) continue;
+    if (used + c.text.length > Math.min(budget, size(picked) + scheduleBudget)) break;
+    policy.push(c);
+    used += c.text.length;
+  }
+  for (const h of hybridSearch(chunks.filter((c) => c.kind !== "medical" && !policy.includes(c)), { query, queryVector, k: maxPolicyHits * 2, perDoc: maxPolicyHits })) {
+    if (policy.length >= maxPolicyHits) break;
+    if (used + h.text.length > budget) continue;
+    policy.push(h);
+    used += h.text.length;
+  }
+  return { mode: "search", hits: [...policy, ...picked] };
 }

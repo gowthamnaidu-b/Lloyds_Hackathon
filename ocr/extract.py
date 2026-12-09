@@ -80,8 +80,10 @@ def _chat(model, messages):
                               "completion_tokens": getattr(u, "completion_tokens", None),
                               "total_tokens": getattr(u, "total_tokens", None)} if u else None)
             return resp.choices[0].message.content or ""
-        except groq.RateLimitError:
-            if attempt == config.MAX_RETRIES_429 - 1:
+        except groq.RateLimitError as e:
+            # A daily limit ("tokens per day (TPD)") resets in hours: waiting is pointless, so the
+            # caller moves on to the fallback model at once.
+            if attempt == config.MAX_RETRIES_429 - 1 or re.search(r"per day|\((?:TPD|RPD)\)", str(e)):
                 raise
             time.sleep(config.BACKOFF_BASE_SECONDS * (2 ** attempt))
 
@@ -168,6 +170,29 @@ def extract_from_images(jpegs, purpose="vision_fallback"):
     return _json_from_models([config.VISION_MODEL], messages, purpose)
 
 
+_TRANSCRIBE_PROMPT = (
+    "Transcribe ALL text in this document image exactly as written, in reading order. Write each table "
+    "row on its own line as 'cell | cell | cell'. Do not summarise, translate, correct or add anything. "
+    "Write [unreadable] for text you cannot read. Return JSON only: {\"text\": \"<the transcription>\"}"
+)
+
+
+def transcribe_images(jpegs):
+    """Vision model writes out the text of pages no OCR engine could read, one call per page, so
+    their content can still be searched in the chat (the field extraction alone keeps no text)."""
+    texts = []
+    for jpg in jpegs:
+        uri = "data:image/jpeg;base64," + base64.b64encode(jpg).decode()
+        messages = [
+            {"role": "system", "content": _TRANSCRIBE_PROMPT},
+            {"role": "user", "content": [{"type": "text", "text": "Transcribe this page."},
+                                         {"type": "image_url", "image_url": {"url": uri}}]},
+        ]
+        data, _ = _json_from_models([config.VISION_MODEL], messages, "vision_transcribe")
+        texts.append(str(data.get("text") or ""))
+    return texts
+
+
 # =====================================================================
 # Image preprocessing, PDF reading
 # =====================================================================
@@ -193,18 +218,36 @@ def preprocess_image(img):
     return buf.getvalue()
 
 
+def _cell(c):
+    return re.sub(r"\s+", " ", c or "").strip()
+
+
 def read_pdf_pages(path):
-    """pdfplumber: per-page (text, table_text)."""
+    """pdfplumber: one text per page, in reading order. Each table is written ONCE, as 'cell | cell'
+    rows where it sits on the page, and the rest of the page is read around it. (The plain text
+    layer runs table columns together, and adding the table again after it doubled the content.)
+    A 'table' with fewer than 2 columns is only a box around text and is read as normal text."""
     import pdfplumber
     pages = []
     with pdfplumber.open(path) as pdf:
         for page in pdf.pages:
-            text = page.extract_text() or ""
-            rows = [
-                " | ".join((c or "").strip() for c in row)
-                for table in (page.extract_tables() or []) for row in table
-            ]
-            pages.append((text, "\n".join(rows)))
+            tables = []
+            for t in page.find_tables():
+                rows = [[_cell(c) for c in row] for row in t.extract()]
+                if sum(1 for r in rows if sum(1 for c in r if c) >= 2) >= 2:
+                    tables.append((t.bbox, [" | ".join(c for c in r if c) for r in rows if any(r)]))
+            boxes = [b for b, _ in tables]
+
+            def outside(obj):
+                if obj.get("object_type") != "char":
+                    return True
+                cx, cy = (obj["x0"] + obj["x1"]) / 2, (obj["top"] + obj["bottom"]) / 2
+                return not any(x0 <= cx <= x1 and top <= cy <= bottom for x0, top, x1, bottom in boxes)
+
+            blocks = [(ln["top"], ln["text"]) for ln in page.filter(outside).extract_text_lines() if ln["text"].strip()]
+            blocks += [(bbox[1], "\n".join(rows)) for bbox, rows in tables]
+            blocks.sort(key=lambda b: b[0])
+            pages.append("\n".join(text for _, text in blocks))
     return pages
 
 
@@ -244,18 +287,29 @@ _rapid = None
 
 
 def ocr_rapidocr(jpeg):
+    """RapidOCR: `rapidocr-onnxruntime` (1.x, Python <= 3.12) or `rapidocr` (3.x, newer Pythons)."""
     global _rapid
     try:
         import numpy as np
         from PIL import Image
-        from rapidocr_onnxruntime import RapidOCR
     except ImportError as e:
-        raise EngineUnavailable("rapidocr-onnxruntime is not installed") from e
+        raise EngineUnavailable("numpy / Pillow are not installed") from e
     if _rapid is None:
+        try:
+            from rapidocr_onnxruntime import RapidOCR
+        except ImportError:
+            try:
+                from rapidocr import RapidOCR
+            except ImportError as e:
+                raise EngineUnavailable("rapidocr is not installed") from e
         _rapid = RapidOCR()
-    result, _ = _rapid(np.array(Image.open(io.BytesIO(jpeg)).convert("RGB")))
+    out = _rapid(np.array(Image.open(io.BytesIO(jpeg)).convert("RGB")))
+    if isinstance(out, tuple):  # 1.x: ([[box, text, score], ...], timings)
+        result = out[0] or []
+    else:  # 3.x: object with boxes / txts / scores
+        result = list(zip(out.boxes, out.txts, out.scores)) if getattr(out, "boxes", None) is not None else []
     items = []
-    for box, text, score in result or []:
+    for box, text, score in result:
         xs, ys = [p[0] for p in box], [p[1] for p in box]
         items.append((min(xs), sum(ys) / len(ys), max(ys) - min(ys), text, float(score)))
     return _group_rows(items)
@@ -310,32 +364,61 @@ def ocr_image(jpeg):
 # =====================================================================
 # Chunking for the chat / retrieval feature
 # =====================================================================
+# A heading is a numbered/lettered section title or a known insurance/medical section name.
+# Plain ALL-CAPS lines are NOT headings: names, places and policy numbers are often in capitals.
 _HEADING_RE = re.compile(
-    r"^(?:\d+(?:\.\d+)*[.)]?\s+)?(?:[A-Z][A-Z0-9 &/,\-()]{3,70}|"
-    r"(?:Coverage|Exclusions?|Waiting Periods?|Claim(?:s)? Procedure|Benefits?|Definitions?|"
-    r"Conditions?|Policy Schedule)[A-Za-z ]{0,40})\s*:?$"
-)
+    r"^(?:(?:SECTION|PART|ANNEXURE|SCHEDULE|CHAPTER|ARTICLE)\s+(?:\d+|[IVX]+|[A-Z])\b.{0,60}"
+    r"|\d+(?:\.\d+)*[.)]?\s+[A-Z][A-Za-z ,&/()-]{2,60}"
+    r"|(?:Policy Schedule|Coverage|Benefits?(?: at a glance)?|Exclusions?|Waiting Periods?|Definitions?|"
+    r"Claims?(?: Procedure| Process)?|How to Claim|Conditions?|Grievances?|Diagnosis|Procedure|Bill details|"
+    r"Final Bill|Discharge Summary|Advice|Course)\b.{0,40})\s*:?$",
+    re.IGNORECASE)
+MIN_SECTION_CHARS = 300  # a heading starts a new chunk only once the current one has some body
+
+
+_NUMBERED_RE = re.compile(r"^\d+(?:\.\d+)*[.)]?\s+(.*)$")
+
+
+def _is_heading(line):
+    if len(line) >= 80 or "|" in line or not _HEADING_RE.match(line):
+        return False
+    numbered = _NUMBERED_RE.match(line)  # "4.2 Waiting periods" yes; "7. Spectacles, lenses and aids" (a list item) no
+    return not numbered or ("," not in numbered[1] and len(numbered[1].split()) <= 6)
 
 
 def build_chunks(page_texts):
-    """Split into section chunks keeping page numbers: [{section, page, text}]."""
+    """Page texts -> chunks of at most CHUNK_MAX_CHARS: [{section, page, text}].
+    Chunks are cut at section headings (once they have some body) or when full. Heading lines stay
+    IN the text, so a chunk under 'EXCLUSIONS' still contains the word for keyword search; `section`
+    is the heading the chunk falls under, carried over to the next page."""
     chunks = []
+    section = None
     for page_no, text in enumerate(page_texts, start=1):
-        section, buf = "Page %d" % page_no, []
+        buf, size, label = [], 0, section
 
         def flush():
+            nonlocal buf, size
             body = "\n".join(buf).strip()
             while body:
                 piece, body = body[: config.CHUNK_MAX_CHARS], body[config.CHUNK_MAX_CHARS:]
-                chunks.append({"section": section, "page": page_no, "text": mask_aadhaar(piece)})
-            buf.clear()
+                chunks.append({"section": label or "Page %d" % page_no, "page": page_no, "text": mask_aadhaar(piece)})
+            buf, size = [], 0
 
         for line in text.splitlines():
-            if _HEADING_RE.match(line.strip()) and len(line.strip()) < 80:
+            s = line.strip()
+            if not s:
+                continue
+            if _is_heading(s):
+                section = s.rstrip(":")
+                if size >= MIN_SECTION_CHARS:
+                    flush()
+                if not buf:
+                    label = section
+            if buf and size + len(s) > config.CHUNK_MAX_CHARS:
                 flush()
-                section = line.strip().rstrip(":")
-            else:
-                buf.append(line)
+                label = section
+            buf.append(s)
+            size += len(s) + 1
         flush()
     return chunks
 
@@ -451,22 +534,21 @@ def _collect_pages(paths):
         images = None
         if kind == "pdf":
             pdf_pages = read_pdf_pages(path)
-            per_page = [len(t.strip()) for t, _ in pdf_pages]
+            per_page = [len(t.strip()) for t in pdf_pages]
             chars = sum(per_page)
             has_text = chars >= config.MIN_TEXT_CHARS
             log.info("pdf    %s | %d page(s), %d chars of text layer -> %s", path.name, len(pdf_pages), chars,
                      "using pdfplumber text" if has_text else "scanned: rendering pages for OCR")
             runlog.note("pdfplumber", f"{len(pdf_pages)} page(s), text chars per page {per_page}, pages with tables "
-                        f"{sum(1 for _, tb in pdf_pages if tb)} -> "
+                        f"{sum(1 for t in pdf_pages if ' | ' in t)} -> "
                         + ("text layer found: used as-is, OCR not needed" if has_text
                            else "no usable text layer: treated as scanned, pages will be rendered and OCR'd"))
             runlog.method("pdfplumber", used=True, pages=len(pdf_pages), chars=chars,
                           result="text layer used" if has_text else "no text layer (scanned)")
             runlog.text(f"pdfplumber_text_{fi}.txt", "\n\n".join(
-                f"--- page {i} ---\n{t}" + (f"\n[TABLE]\n{tb}" if tb else "") for i, (t, tb) in enumerate(pdf_pages, 1)))
+                f"--- page {i} ---\n{t}" for i, t in enumerate(pdf_pages, 1)))
             if has_text:
-                for t, tb in pdf_pages:
-                    text = t + ("\n[TABLE]\n" + tb if tb else "")
+                for text in pdf_pages:
                     rows = [[(ln, 1.0)] for ln in text.splitlines() if ln.strip()]
                     text_pages.append({"text": text, "rows": rows, "engine": "pdf_text", "file": path.name})
                 continue
@@ -494,7 +576,7 @@ def _collect_pages(paths):
                 runlog.text(f"ocr_{fi}_{n}.txt", "\n".join(
                     f"{sum(s for _, s in r) / len(r):.2f} | " + " ".join(t for t, _ in r) for r in page["rows"]))
             else:
-                vision_images.append(jpeg)
+                vision_images.append({"jpeg": jpeg, "file": path.name})
                 warnings.append(f"{path.name} page {n}: no OCR engine could read it")
                 runlog.note("ocr", f"{path.name} page {n}: NO engine could read it -> vision model will be used")
     if ocr_pages:
@@ -540,7 +622,8 @@ def _build_methods(cache_state, source):
     text_calls = [c for c in groq if c["purpose"].startswith("text")]
     out["groq_text"] = {"ran": bool(text_calls), "detail": (
         summarize(text_calls) + ": structured the document text into fields" if text_calls
-        else "not called: " + ("served from cache" if hit else "no readable text to send"))}
+        else "not called: " + ("served from cache" if hit else "text-only request (medical report)"
+                               if facts.get("_text_only") else "no readable text to send"))}
 
     vis_calls = [c for c in groq if c["purpose"].startswith("vision")]
     if vis_calls:
@@ -554,6 +637,76 @@ def _build_methods(cache_state, source):
 
     out["validation"] = {"ran": not hit, "detail": "plain code (evidence check, phone/date/amount rules): no AI involved"}
     return out
+
+
+# Words that mark the page with this customer's details (policy schedule / certificate).
+_SCHEDULE_WORDS = re.compile(
+    r"policy schedule|schedule of (?:benefits|insurance)|policy (?:no|number)|certificate of insurance|card no|"
+    r"policyholder|life assured|insured (?:person|members?)|sum (?:insured|assured)|commencement|policy period|"
+    r"maturity date|premium|nominee|date of birth|member id|plan name|product name|valid till", re.IGNORECASE)
+
+
+def select_key_pages(text_pages):
+    """Up to KEY_PAGES pages per file for field extraction, in page order: the first page, plus the
+    pages with the most schedule words. Long policies often open with a welcome letter and keep
+    the schedule on page 5 or 6, which a 'first 3 pages' rule never sends to the model."""
+    by_file = {}
+    for i, pg in enumerate(text_pages):
+        by_file.setdefault(pg["file"], []).append(i)
+    keep = set()
+    for idx in by_file.values():
+        keep.add(idx[0])
+        ranked = sorted(idx[1:], key=lambda i: (-len(set(m.lower() for m in _SCHEDULE_WORDS.findall(text_pages[i]["text"]))), i))
+        keep.update(ranked[: config.KEY_PAGES - 1])
+    return [text_pages[i] for i in sorted(keep)]
+
+
+def _transcribe(vision_images, warnings):
+    """Text pages for the images no OCR engine could read (vision model). [] if that fails too."""
+    if not vision_images:
+        return []
+    jpegs = [v["jpeg"] for v in vision_images[: config.MAX_TRANSCRIBE_PAGES]]
+    if len(vision_images) > len(jpegs):
+        warnings.append(f"only the first {len(jpegs)} unreadable pages were transcribed")
+    try:
+        texts = transcribe_images(jpegs)
+    except Exception as e:  # never fail the upload for this: the API has its own fallback reader
+        warnings.append(f"vision transcription failed ({type(e).__name__})")
+        runlog.note("transcribe", f"failed: {e}")
+        return []
+    runlog.note("transcribe", f"{len(texts)} page(s) transcribed by the vision model, chars {[len(t) for t in texts]}")
+    pages = []
+    for v, text in zip(vision_images, texts):
+        if len(text.strip()) >= config.MIN_OCR_CHARS:
+            rows = [[(ln, config.VISION_TEXT_CONFIDENCE)] for ln in text.splitlines() if ln.strip()]
+            pages.append({"text": text, "rows": rows, "engine": "vision_transcript", "file": v["file"]})
+    return pages
+
+
+def _extract_text_only(paths):
+    """mode=text (medical reports): page text and chunks only. No field extraction, no cache."""
+    run = runlog.current()
+    runlog.note("mode", "text only: no policy field extraction")
+    if run:
+        run.methods["_text_only"] = True
+    text_pages, vision_images, warnings = _collect_pages(paths)
+    n_pages = len(text_pages) + len(vision_images)
+    pages = text_pages + _transcribe(vision_images, warnings)
+    if not pages:
+        raise ExtractionError("no readable text in the document")
+    source = "+".join(sorted({pg["engine"] for pg in pages}))
+    log.info("done   text only, source=%s pages=%d", source, n_pages)
+    return {
+        "schema_version": config.SCHEMA_VERSION,
+        "mode": "text",
+        "cached": False,
+        "run_id": run.id,
+        "source": source,
+        "pages": n_pages,
+        "warnings": warnings,
+        "full_text_chunks": build_chunks([pg["text"] for pg in pages]),
+        "methods": _build_methods("bypassed", source),
+    }
 
 
 def _extract(paths, use_cache):
@@ -579,14 +732,18 @@ def _extract(paths, use_cache):
             return cached
 
     text_pages, vision_images, warnings = _collect_pages(paths)
+    n_pages = len(text_pages) + len(vision_images)
+    transcripts = _transcribe(vision_images, warnings)
 
+    if text_pages and transcripts:
+        # Mixed upload (e.g. a card photo + a PDF): the transcribed pages join the text pages,
+        # so the card's number is not silently dropped. LLM transcription has no OCR confidence:
+        # its values get VISION_TEXT_CONFIDENCE (below the review threshold) and are flagged.
+        text_pages = text_pages + transcripts
     if text_pages:
-        # key fields: first KEY_PAGES pages of each file; the rest is kept for chunks only
-        per_file, key_pages = {}, []
-        for pg in text_pages:
-            if per_file.setdefault(pg["file"], 0) < config.KEY_PAGES:
-                key_pages.append(pg)
-                per_file[pg["file"]] += 1
+        # key fields: KEY_PAGES pages of each file (the first page + the pages that look most like a
+        # policy schedule); the rest is kept for chunks only
+        key_pages = select_key_pages(text_pages)
         text = "\n\n".join(f"--- page {i} ---\n{pg['text']}" for i, pg in enumerate(key_pages, 1))
         runlog.note("prompt", f"sending {len(text)} chars from {len(key_pages)} page(s) "
                     f"({len(text_pages) - len(key_pages)} later page(s) kept only for chunks) to the text model")
@@ -598,13 +755,14 @@ def _extract(paths, use_cache):
     elif vision_images:
         runlog.note("prompt", "no OCR text available: sending the page image(s) to the vision model instead")
         try:
-            raw, llm = extract_from_images(vision_images[: config.KEY_PAGES])
+            raw, llm = extract_from_images([v["jpeg"] for v in vision_images[: config.KEY_PAGES]])
         except Exception as e:
             raise ExtractionError(
                 "No OCR engine could read the document and the vision model failed "
                 f"({type(e).__name__}). Install rapidocr-onnxruntime or Tesseract."
             ) from e
-        evidence_pages, source, engines, chunk_texts = [], "vision", [], []
+        evidence_pages, source, engines = [], "vision", []
+        chunk_texts = [pg["text"] for pg in transcripts]  # empty if transcription failed: the API reads it itself
     else:
         raise ExtractionError("no readable pages")
 
@@ -663,7 +821,7 @@ def _extract(paths, use_cache):
         },
         "model_versions": {"ocr": engines, "llm": llm, "vision_crosscheck": cross["model"]},
         "cross_check": cross["disagreements"],
-        "pages": len(text_pages) + len(vision_images),
+        "pages": n_pages,
         "warnings": warnings,
         "validation_notes": notes,
         "full_text_chunks": build_chunks(chunk_texts),
@@ -677,15 +835,16 @@ def _extract(paths, use_cache):
     return record
 
 
-def extract_documents(paths, use_cache=True):
+def extract_documents(paths, use_cache=True, mode="policy"):
     """Merge one or more files (PDFs / photos of the SAME policy) into one extraction.
+    mode="text" (medical reports): only the text chunks, no policy fields.
     Every call writes a run folder (runs/<run_id>/): see runlog.py."""
     paths = [Path(p) for p in paths]
     if not paths:
         raise ExtractionError("no files given")
     run = runlog.start()
     try:
-        record = _extract(paths, use_cache)
+        record = _extract_text_only(paths) if mode == "text" else _extract(paths, use_cache)
     except Exception as e:
         runlog.finish(run, None, _build_methods("miss", None), error=f"{type(e).__name__}: {e}")
         raise

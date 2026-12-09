@@ -217,7 +217,7 @@ test("HTTP: start session → upload policy + medical PDF → chat streams a gro
   assert.equal((await pol.json()).added[0].chunks, 2);
 
   const med = new FormData();
-  const samplePdf = fs.readFileSync(new URL("../../../../../vishnu-ocr-with-pdfplumber-for-pdf/samples/synthetic_policy.pdf", import.meta.url));
+  const samplePdf = fs.readFileSync(new URL("../../../../../ocr/samples/synthetic_policy.pdf", import.meta.url));
   med.append("files", new Blob([samplePdf], { type: "application/pdf" }), "report.pdf");
   const medRes = await fetch(`${base}/${c.id}/documents?kind=medical`, { method: "POST", body: med });
   assert.equal(medRes.status, 201);
@@ -268,13 +268,14 @@ test("case facts sent to the AI leave out the customer's mobile", async () => {
 
 test("medical reports use the OCR service (no cache), and fall back to local reading when it returns no text", async () => {
   const { readReport } = await import("../ingest.js");
-  const pdf = fs.readFileSync(new URL("../../../../../vishnu-ocr-with-pdfplumber-for-pdf/samples/synthetic_policy.pdf", import.meta.url));
+  const pdf = fs.readFileSync(new URL("../../../../../ocr/samples/synthetic_policy.pdf", import.meta.url));
   const file = { buffer: pdf, mimetype: "application/pdf", originalname: "r.pdf" };
   const calls = [];
   const ocrWithText = async (files, opts) => (calls.push(opts), { source: "pdf_text", pages: 1, full_text_chunks: [{ page: 1, section: "Bill", text: "Room charges 4 days at Rs 6,000 per day." }] });
   const a = await readReport(file, { ocr: ocrWithText });
   assert.equal(a.method, "ocr_service:pdf_text");
   assert.equal(calls[0].noCache, true);
+  assert.equal(calls[0].mode, "text"); // reports: text only, no policy-field extraction
 
   const ocrVisionOnly = async () => ({ source: "vision", pages: 1, full_text_chunks: [] }); // photo path without a local OCR engine
   const b = await readReport(file, { ocr: ocrVisionOnly });

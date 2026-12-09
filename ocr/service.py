@@ -4,9 +4,12 @@
 
 POST /extract   multipart field "files" (1..MAX_UPLOAD_FILES PDFs/JPG/PNG of ONE policy)
                 optional query ?no_cache=true
+                optional query ?mode=text  (medical reports: text chunks only, no policy fields)
   -> 200 extraction JSON (see README "Output"). The Express route stores it as an `extraction`
      row and shows the review screen; nothing is saved to the case context until staff confirm.
   -> 413/415/422 with {"detail": "..."} on bad input.
+POST /render/summary-pdf   JSON {markdown, title?, subtitle?, footer?} -> application/pdf (claim summary;
+                built in memory, never written to disk)
 GET  /health
 
 Uploads are written to a temp folder and deleted before the response is returned.
@@ -18,12 +21,14 @@ import tempfile
 from pathlib import Path
 
 from fastapi import FastAPI, File, HTTPException, UploadFile
-from fastapi.responses import PlainTextResponse
+from fastapi.responses import PlainTextResponse, Response
+from pydantic import BaseModel, Field
 from fastapi.middleware.cors import CORSMiddleware
 
 import config
 import runlog
 from extract import ExtractionError, detect_type, extract_documents
+from render_pdf import render_summary_pdf
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s", datefmt="%H:%M:%S")
 app = FastAPI(title="RuralCare document intake", version=config.SCHEMA_VERSION)
@@ -40,7 +45,9 @@ def health():
 
 
 @app.post("/extract")
-def extract(files: list[UploadFile] = File(...), no_cache: bool = False):
+def extract(files: list[UploadFile] = File(...), no_cache: bool = False, mode: str = "policy"):
+    if mode not in ("policy", "text"):
+        raise HTTPException(422, "mode must be policy or text")
     if not 1 <= len(files) <= config.MAX_UPLOAD_FILES:
         raise HTTPException(422, f"send between 1 and {config.MAX_UPLOAD_FILES} files")
     logging.getLogger("intake").info("upload %d file(s) received: %s bytes", len(files),
@@ -60,11 +67,24 @@ def extract(files: list[UploadFile] = File(...), no_cache: bool = False):
                 raise HTTPException(415, f"{f.filename}: {e}")
             paths.append(path)
         try:
-            return extract_documents(paths, use_cache=not no_cache)
+            return extract_documents(paths, use_cache=not no_cache, mode=mode)
         except ExtractionError as e:
             raise HTTPException(422, str(e))
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
+
+
+class SummaryPdf(BaseModel):
+    markdown: str = Field(min_length=1, max_length=20000)
+    title: str = Field("Claim summary", max_length=120)
+    subtitle: str = Field("", max_length=300)
+    footer: str = Field("", max_length=400)
+
+
+@app.post("/render/summary-pdf")
+def summary_pdf(body: SummaryPdf):
+    pdf = render_summary_pdf(body.markdown, body.title, body.subtitle, body.footer)
+    return Response(pdf, media_type="application/pdf")
 
 
 def _run_dir(run_id):

@@ -1,4 +1,5 @@
 # Dependencies
+__pycache__/
 node_modules/
 
 # Environment / secrets (API keys never go in git — FR-AIG-7)
@@ -13,7 +14,10 @@ node_modules/
 *.jpeg
 *.png
 !samples/**
-!vishnu-ocr-with-pdfplumber-for-pdf/samples/**
+!ocr/samples/**
+
+# Evaluation runs (fictional data; regenerate with eval/judge.mjs)
+eval/results/
 
 # Build output
 dist/

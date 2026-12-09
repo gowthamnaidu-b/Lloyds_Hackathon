@@ -165,12 +165,110 @@
         "kind": "discovered_page",
         "source_url": null
       }
+    },
+    "nic.co.in": {
+      "site": "nic.co.in",
+      "homepage": "https://nationalinsurance.nic.co.in/",
+      "site_title": "National Insurance Company Limited: Trusted Since 1906",
+      "display_name": "National Insurance company",
+      "names": [
+        "National Insurance company"
+      ],
+      "confidence": "high",
+      "reasons": [
+        "ranked #4 for \"National Insurance company official website\"",
+        "homepage shows an IRDAI registration",
+        "homepage mentions the provider name"
+      ],
+      "candidates": [
+        {
+          "site": "nic.co.in",
+          "homepage": "https://nationalinsurance.nic.co.in/",
+          "title": "National Insurance Company Limited: Trusted Since 1906",
+          "irdai": true,
+          "gov": false,
+          "name_match": 0,
+          "score": 67
+        },
+        {
+          "site": "nationalgeneral.com",
+          "homepage": "https://nationalgeneral.com/",
+          "title": "Offering Home and Auto Coverage | National General, an Allstate company",
+          "irdai": false,
+          "gov": false,
+          "name_match": 25,
+          "score": 50
+        },
+        {
+          "site": "downrightnow.in",
+          "homepage": "https://www.downrightnow.in/",
+          "title": "National Insurance Company Helpline & Customer Care | DownRightNow",
+          "irdai": false,
+          "gov": false,
+          "name_match": 0,
+          "score": 26
+        }
+      ],
+      "updated_at": "2026-12-09T12:24:22.625Z",
+      "portal": {
+        "url": "https://nicportal.nic.co.in/nicportal/online/policydownload",
+        "label": "Download Policy",
+        "kind": "discovered_page",
+        "source_url": null
+      }
+    },
+    "careinsurance.com": {
+      "site": "careinsurance.com",
+      "homepage": "https://www.careinsurance.com/",
+      "site_title": "Public Disclosures | Care Health Insurance",
+      "display_name": "Care Health Insurance",
+      "names": [
+        "Care Health Insurance"
+      ],
+      "confidence": "medium",
+      "reasons": [
+        "ranked #8 for \"Care Health Insurance official website\"",
+        "domain contains the name",
+        "homepage not readable (HTTP 403 from www.careinsurance.com.)"
+      ],
+      "candidates": [
+        {
+          "site": "careinsurance.com",
+          "homepage": "https://www.careinsurance.com/",
+          "title": "Public Disclosures | Care Health Insurance",
+          "irdai": false,
+          "gov": false,
+          "name_match": 25,
+          "score": 38
+        },
+        {
+          "site": "bajajfinserv.in",
+          "homepage": "https://www.bajajfinserv.in/",
+          "title": "Care Health Insurance: Plans, Buy Online and Claim Benefits",
+          "irdai": false,
+          "gov": false,
+          "name_match": 0,
+          "score": 22
+        },
+        {
+          "site": "paytminsurance.co.in",
+          "homepage": "https://paytminsurance.co.in/",
+          "title": "Compare & Buy/Renew Insurance Policies - Car, Bike, Health, Life, Term | Paytm Insurance",
+          "irdai": true,
+          "gov": false,
+          "name_match": 0,
+          "score": 17
+        }
+      ],
+      "updated_at": "2026-12-09T12:26:03.172Z"
     }
   },
   "names": {
     "indiafirstlife": "indiafirstlife.com",
     "manipalcigna": "manipalcigna.com",
     "starhealth": "starhealth.in",
-    "demostarhealth": "starhealth.in"
+    "demostarhealth": "starhealth.in",
+    "national": "nic.co.in",
+    "carehealth": "careinsurance.com"
   }
 }

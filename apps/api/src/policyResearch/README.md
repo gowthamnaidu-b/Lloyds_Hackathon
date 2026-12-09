@@ -43,13 +43,13 @@ This keeps OTPs out of our system (DPDP, insurer terms, and no CAPTCHA/bot issue
 
 ## With the OCR module (document upload)
 `POST /from-document` (multipart `files`) sends the upload to the document-intake service in
-`vishnu-ocr-with-pdfplumber-for-pdf/` (Python, `npm run ocr` → http://127.0.0.1:8001, `OCR_SERVICE_URL`).
+`ocr/` (Python, `npm run ocr` → http://127.0.0.1:8001, `OCR_SERVICE_URL`).
 It returns `review` (fields + confidence + `needs_review` flags; raw document text stays on the server),
 `research_input` (`insurer_or_scheme` → provider, `plan_name`, `policy_type`, policy number, phone) and
 `portal` (official site + "get my policy" page for that insurer). Nothing is saved: staff check the review
 first. (The chat page uses its own upload route in `caseChat/`; this route is kept for API use.)
 
-Setup once: `cd vishnu-ocr-with-pdfplumber-for-pdf && python3 -m venv .venv && .venv/bin/pip install -r requirements.txt`.
+Setup once: `cd ocr && python3 -m venv .venv && .venv/bin/pip install -r requirements.txt`.
 RapidOCR (photo OCR) needs Python ≤ 3.12. On Python 3.13+, skip it: text PDFs still work (pdfplumber),
 and photos fall back to the Groq vision model.
 

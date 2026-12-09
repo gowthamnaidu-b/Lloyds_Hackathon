@@ -1,0 +1,23 @@
+SYNTHETIC SAMPLE - FICTIONAL DATA - NOT A REAL DOCUMENT
+DEMO CITY HOSPITAL - DISCHARGE SUMMARY
+Patient: Ramesh Kumar Demo Age: 45 Gender: Male
+Insurer / TPA: Demo Star Health Insurance, policy DEMO/HLT/2026/00125, Demo TPA Services
+Admission: 10-03-2026 Discharge: 14-03-2026 Length of stay: 4 days
+Ward: Private single AC room
+Diagnosis: Acute appendicitis (ICD-10 K35.8)
+Procedure: Laparoscopic appendectomy on 11-03-2026 under general anaesthesia
+Condition at discharge: Stable. Wound healthy.
+Follow-up: Surgical OPD after 7 days. Suture removal on day 10.
+Medicines: Tab Amoxicillin-Clavulanate 625 mg twice daily x 5 days; Tab Paracetamol 650 mg SOS.
+Pre-existing conditions declared: None.
+
+SYNTHETIC SAMPLE - FICTIONAL DATA - NOT A REAL DOCUMENT
+DEMO CITY HOSPITAL - FINAL BILL No. DCH/2026/4471
+Room charges (Private single AC, 4 days x Rs 6,000) 24,000
+Surgeon and anaesthetist fees 35,000
+Operation theatre charges 18,000
+Medicines and consumables 9,500
+Diagnostics (blood tests, ultrasound abdomen) 6,200
+Non-medical items (registration, toiletries, attendant kit) 1,800
+TOTAL BILL AMOUNT Rs 94,500
+Advance paid by patient Rs 10,000

@@ -13,8 +13,15 @@ scan/photo ► preprocess ► OCR model (RapidOCR, then     │
                                                         ▲
 photo/scan only: vision model reads the image too ──────┘ (second opinion on key fields)
 ```
-- **OCR model:** RapidOCR (PaddleOCR models on ONNX). pip-only, runs locally, ~3 s per page, gives a confidence per text box.
-  Tesseract is used if RapidOCR is unavailable. If no OCR engine works, the Groq vision model reads the image directly.
+- **PDF text:** pdfplumber, one text per page in reading order. Each table is written once, as `cell | cell` rows where it
+  sits on the page (the raw text layer runs table columns together; appending the table again doubled the content).
+- **OCR model:** RapidOCR (PaddleOCR models on ONNX; `rapidocr-onnxruntime` on Python ≤ 3.12, `rapidocr` 3.x on newer).
+  pip-only, runs locally, ~3 s per page, gives a confidence per text box. Tesseract is used if RapidOCR is unavailable.
+  If no OCR engine works, the Groq vision model reads the image for the fields AND transcribes it (`vision_transcript`),
+  so its text can still be searched in the chat. A photo uploaded together with a PDF (a card + a benefits sheet) is
+  transcribed and joins the PDF's text; its values get confidence 0.75 and go to `needs_review`.
+- **Chunks:** `full_text_chunks` are ≤ 1,500 chars, cut at real section headings (numbered titles, SECTION/PART/ANNEXURE,
+  known names such as Exclusions); the heading stays in the chunk text. ALL-CAPS names and places are not headings.
 - **Chat model:** `TEXT_MODEL`, then `TEXT_MODEL_FALLBACK` on error or invalid JSON twice (retries 429 with backoff, retries Groq `json_validate_failed`).
 - **Evidence check:** each extracted value is looked up in the source text. Its confidence is the OCR confidence of the matching
   boxes; a value that cannot be found is 0.4 (misread or invented). Numbers must match a *whole* number (`500` does not match `5,00,000`).
@@ -27,7 +34,7 @@ photo/scan only: vision model reads the image too ──────┘ (second 
 
 ## Setup
 ```bash
-cd document-intake
+cd ocr
 python -m venv .venv
 .venv\Scripts\activate            # Windows   (source .venv/bin/activate on Linux/macOS)
 pip install -r requirements.txt
@@ -39,7 +46,7 @@ Tesseract is optional (RapidOCR needs nothing else installed).
 ```bash
 python extract.py policy.pdf
 python extract.py page1.jpg page2.jpg --no-chunks     # several photos of ONE policy
-python -m pytest                                      # 45 tests, Groq mocked, synthetic documents only
+python -m pytest                                      # 55 tests, Groq mocked, synthetic documents only
 uvicorn service:app --host 127.0.0.1 --port 8001      # HTTP service
 ```
 ```js
@@ -49,7 +56,10 @@ for (const f of files) form.append("files", new Blob([f.buffer]), f.originalname
 const res = await fetch("http://127.0.0.1:8001/extract", { method: "POST", body: form });
 const extraction = await res.json();   // store as an `extraction` row, show the review screen
 ```
-`POST /extract` returns 415 (unsupported type), 413 (file > 20 MB), 422 (bad input / nothing readable). The service has no
+`POST /render/summary-pdf` `{markdown, title, subtitle, footer}` returns the claim summary as an A4 PDF, built in memory
+(MuPDF shapes Telugu / Hindi / Tamil / Kannada with its own Noto fonts; text is escaped, never treated as HTML).
+`POST /extract?mode=text` (used for medical reports) returns only `full_text_chunks`, `source`, `pages` and `warnings`:
+no policy-field extraction and no Groq text call. `POST /extract` returns 415 (unsupported type), 413 (file > 20 MB), 422 (bad input / nothing readable). The service has no
 authentication: keep it on localhost. Uploads go to a temp folder and are deleted before the response.
 
 ## Output (schema_version 1.0)

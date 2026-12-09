@@ -12,7 +12,7 @@
   "scripts": {
     "start": "npm start -w apps/api",
     "dev": "npm run dev -w apps/api",
-    "ocr": "cd vishnu-ocr-with-pdfplumber-for-pdf && .venv/bin/uvicorn service:app --host 127.0.0.1 --port 8001 --env-file ../.env",
+    "ocr": "cd ocr && .venv/bin/python -m uvicorn service:app --host 127.0.0.1 --port 8001 --env-file ../.env",
     "test": "npm test -w apps/api"
   }
 }

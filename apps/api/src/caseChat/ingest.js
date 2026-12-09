@@ -1,5 +1,5 @@
 // Turn uploads into knowledge-base chunks for one session. Policies and medical reports both go
-// through the same OCR service (vishnu-ocr-with-pdfplumber-for-pdf), whose text chunks feed the
+// through the same OCR service (ocr/; reports in text-only mode), whose text chunks feed the
 // embeddings. Local reading is the fallback when that service is down or returns no text
 // (e.g. photos on a machine without its OCR engine):
 //   PDF text layer (unpdf) → otherwise Gemini vision transcription.
@@ -45,9 +45,9 @@ export async function readLocally(file, { transcriber, signal } = {}) {
 }
 
 /** Run the OCR service; returns its extraction and text units, or the reason it could not be used. */
-async function viaOcr(files, ocr, signal) {
+async function viaOcr(files, ocr, signal, mode = "policy") {
   try {
-    const x = await ocr(files, { signal, noCache: true });
+    const x = await ocr(files, { signal, noCache: true, mode });
     const units = (x.full_text_chunks ?? []).map((c) => ({ page: c.page ?? null, section: c.section ?? null, text: c.text }));
     return { x, units, problem: hasText(units) ? null : "the document reader returned no text (photo or scan)" };
   } catch (err) {
@@ -62,9 +62,9 @@ async function localUnits(files, opts) {
   return units;
 }
 
-/** Medical report (one file): OCR-service text; fallback local reading. */
+/** Medical report (one file): OCR-service text (no policy fields); fallback local reading. */
 export async function readReport(file, { ocr = extractWithOcrService, transcriber, signal } = {}) {
-  const r = await viaOcr([file], ocr, signal);
+  const r = await viaOcr([file], ocr, signal, "text");
   if (!r.problem) return { units: r.units, method: `ocr_service:${r.x.source ?? "?"}`, pages: r.x.pages ?? null, warnings: [] };
   const local = await readLocally(file, { transcriber, signal });
   return { ...local, warnings: [`Read locally because ${r.problem}.`] };
@@ -80,6 +80,9 @@ export async function readPolicy(files, { ocr = extractWithOcrService, transcrib
   const units = await localUnits(files, { transcriber, signal });
   return { ...base, units, method: "local_text", pages: base.pages ?? units.length, warnings: [`Text read locally because ${r.problem}.${fields ? "" : " Policy fields were not extracted."}`] };
 }
+
+/** "Page 3" says nothing about the content; real headings ("SECTION 5. EXCLUSIONS") do. */
+export const sectionLabel = (section) => (section && !/^Page \d+$/.test(section) ? section : "");
 
 /** Known identifiers of this case, so they are masked even where the regex would miss them. */
 export function knownIdentifiers(c) {
@@ -105,7 +108,9 @@ export async function addDocument(store, caseId, doc, { embedder, signal, onPoli
     const warnings = [...(doc.warnings ?? [])];
     if (embedder) {
       try {
-        vectors = await embedder.embedDocuments(pieces.map((p) => `${doc.title}\n${masker.mask(p.text)}`), { signal });
+        // The section heading goes into the embedded text: a chunk of exclusion items should
+        // be found for "what is not covered?" even if the word "exclusion" is not in it.
+        vectors = await embedder.embedDocuments(pieces.map((p) => `${doc.title}${sectionLabel(p.section) ? ` — ${p.section}` : ""}\n${masker.mask(p.text)}`), { signal });
       } catch (err) {
         if (signal?.aborted) throw err;
         warnings.push(`Embeddings unavailable (${err.status ?? err.message}); keyword search only for this document.`);
@@ -128,7 +133,7 @@ export async function addDocument(store, caseId, doc, { embedder, signal, onPoli
     };
     c.documents.push(record);
     pieces.forEach((p, i) =>
-      chunks.push({ id: `${docId}:${i}`, docId, docTitle: doc.title, kind: doc.kind, page: p.page, section: p.section, text: p.text, vector: vectors?.[i] ?? null }),
+      chunks.push({ id: `${docId}:${i}`, docId, docTitle: doc.title, kind: doc.kind, page: p.page, section: p.section, heading: sectionLabel(p.section), text: p.text, vector: vectors?.[i] ?? null }),
     );
     return record;
   });

@@ -67,7 +67,45 @@ def test_text_pdf_uses_pdfplumber_and_text_model(tmp_path, monkeypatch):
     assert r["confidence"]["policy_or_card_number"] == 1.0
     assert r["field_provenance"]["phone"] == {"source": "ocr", "engine": "pdf_text", "confidence": 1.0}
     assert r["model_versions"] == {"ocr": ["pdf_text"], "llm": config.TEXT_MODEL, "vision_crosscheck": None}
-    assert any(c["section"] == "EXCLUSIONS" for c in r["full_text_chunks"])
+    # headings stay in the chunk text, so "exclusions" can be found by keyword search
+    assert any("EXCLUSIONS\nCosmetic surgery" in c["text"] for c in r["full_text_chunks"])
+
+
+# ---------- PDF text and chunks ----------
+def test_tables_are_read_once_in_reading_order(tmp_path):
+    pdf = tmp_path / "t.pdf"
+    doc = fitz.open()
+    doc.new_page().insert_htmlbox(fitz.Rect(40, 40, 550, 800),
+        "<p>Room rent rules below.</p><table><tr><td>Room rent</td><td>1% of sum insured</td></tr>"
+        "<tr><td>ICU</td><td>2% of sum insured</td></tr></table><p>Claims: call the TPA.</p>",
+        css="table { border-collapse: collapse; } td { border: 1px solid black; padding: 3px; }")
+    doc.save(pdf)
+    [text] = extract.read_pdf_pages(pdf)
+    assert text.count("ICU") == 1                       # not once in the text layer and again as a table
+    assert "Room rent | 1% of sum insured" in text      # columns of a row stay together
+    assert text.index("Room rent rules") < text.index("ICU | 2%") < text.index("Claims: call")
+
+
+def test_chunks_keep_headings_and_ignore_capitalised_names():
+    page = ("Policyholder: RAMESH KUMAR DEMO\nEAST GODAVARI\n" + "Schedule line.\n" * 30 +
+            "SECTION 5. EXCLUSIONS\nCosmetic surgery\nDental treatment\n")
+    chunks = extract.build_chunks([page, "War and nuclear perils\n"])
+    assert not any(c["section"] in ("RAMESH KUMAR DEMO", "EAST GODAVARI") for c in chunks)
+    excl = [c for c in chunks if c["section"] == "SECTION 5. EXCLUSIONS"]
+    assert excl[0]["text"].startswith("SECTION 5. EXCLUSIONS\nCosmetic surgery")
+    assert excl[1]["page"] == 2                          # the section carries over to the next page
+    assert all(len(c["text"]) <= config.CHUNK_MAX_CHARS for c in chunks)
+
+
+def test_text_mode_returns_chunks_without_field_extraction(tmp_path, monkeypatch):
+    pdf = tmp_path / "report.pdf"
+    make_text_pdf(pdf, "DISCHARGE SUMMARY\nPatient: Priya Demo, 24/F. Admitted 12/10/2026.\n"
+                       "Diagnosis: Dengue fever with thrombocytopenia\nTotal bill Rs 59,500\n")
+    calls = []
+    say(monkeypatch, calls=calls)
+    r = extract.extract_documents([pdf], use_cache=False, mode="text")
+    assert calls == [] and r["mode"] == "text" and r["source"] == "pdf_text"
+    assert "Dengue fever" in r["full_text_chunks"][0]["text"] and "policy_or_card_number" not in r
 
 
 def test_invented_value_is_flagged(tmp_path, monkeypatch):
@@ -188,6 +226,44 @@ def test_no_ocr_engine_falls_back_to_vision_model(tmp_path, monkeypatch):
     assert r["source"] == "vision" and seen["model"] == config.VISION_MODEL
     assert seen["msgs"][1]["content"][1]["image_url"]["url"].startswith("data:image/jpeg;base64,")
     assert r["confidence"] == {} and r["warnings"]       # no OCR evidence, and it says so
+
+
+def vision_voice(monkeypatch, transcript, fields=GOOD, calls=None):
+    """Vision model: transcription requests get `transcript`, everything else `fields`."""
+    def fake(model, msgs):
+        kind = "transcribe" if "Transcribe ALL text" in msgs[0]["content"] else "fields"
+        if calls is not None:
+            calls.append((model, kind))
+        return json.dumps({"text": transcript} if kind == "transcribe" else fields)
+    monkeypatch.setattr(extract, "_chat", fake)
+
+
+def test_unreadable_photo_is_transcribed_for_the_chat(tmp_path, monkeypatch):
+    img = tmp_path / "p.jpg"
+    make_image(img)
+    calls = []
+    vision_voice(monkeypatch, "Final bill\nICU charges | 15,000\nTOTAL | Rs. 59,500", calls=calls)
+    monkeypatch.setattr(extract, "ocr_image", lambda jpeg: None)
+    r = extract.extract_document(img)
+    assert {k for _, k in calls} == {"fields", "transcribe"} and all(m == config.VISION_MODEL for m, _ in calls)
+    assert "TOTAL | Rs. 59,500" in r["full_text_chunks"][0]["text"]
+    t = extract.extract_documents([img], use_cache=False, mode="text")
+    assert t["source"] == "vision_transcript" and "ICU charges" in t["full_text_chunks"][0]["text"]
+
+
+def test_photo_next_to_a_pdf_is_not_dropped(tmp_path, monkeypatch):
+    pdf, img = tmp_path / "benefits.pdf", tmp_path / "card.jpg"
+    make_text_pdf(pdf, "SCHEME BENEFITS\nCover Rs 5,00,000 per family per year, cashless at empanelled "
+                       "hospitals.\nPre-existing diseases are covered from day one.\n")
+    make_image(img)
+    vision_voice(monkeypatch, "Card No. ARS-AP-2025-004417\nHead of family: Gangamma Demo",
+                 fields={**GOOD, "policy_or_card_number": "ARS-AP-2025-004417"})
+    monkeypatch.setattr(extract, "ocr_image", lambda jpeg: None)
+    r = extract.extract_documents([pdf, img], use_cache=False)
+    assert r["pages"] == 2 and r["policy_or_card_number"] == "ARS-AP-2025-004417"
+    assert r["confidence"]["policy_or_card_number"] == config.VISION_TEXT_CONFIDENCE   # LLM-read: staff check it
+    assert "policy_or_card_number" in r["needs_review"]
+    assert any("ARS-AP-2025-004417" in c["text"] for c in r["full_text_chunks"])
 
 
 def test_no_ocr_and_vision_failure_is_a_clear_error(tmp_path, monkeypatch):
@@ -438,3 +514,41 @@ def test_failed_run_is_logged(tmp_path, monkeypatch):
         extract.extract_document(pdf)
     d, = _run_dirs()
     assert "error" in json.loads((d / "summary.json").read_text(encoding="utf-8"))
+
+
+def test_daily_rate_limit_moves_to_the_fallback_model_without_waiting(tmp_path, monkeypatch):
+    import groq
+    import httpx
+    pdf = tmp_path / "p.pdf"
+    make_text_pdf(pdf)
+    calls = []
+
+    class Done:
+        choices = [type("C", (), {"message": type("M", (), {"content": json.dumps(GOOD)})()})()]
+        usage = None
+
+    def create(model, **kw):
+        calls.append(model)
+        if model == config.TEXT_MODEL:
+            resp = httpx.Response(429, request=httpx.Request("POST", "https://api.groq.com"))
+            raise groq.RateLimitError("Rate limit reached on tokens per day (TPD): Limit 200000", response=resp, body=None)
+        return Done()
+
+    client = type("Client", (), {"chat": type("Chat", (), {"completions": type("Comp", (), {"create": staticmethod(create)})()})()})()
+    monkeypatch.setattr(extract, "_get_client", lambda: client)
+    monkeypatch.setattr(extract.time, "sleep", lambda s: pytest.fail("must not wait for a daily limit"))
+    r = extract.extract_document(pdf, use_cache=False)
+    assert calls == [config.TEXT_MODEL, config.TEXT_MODEL_FALLBACK]
+    assert r["model_versions"]["llm"] == config.TEXT_MODEL_FALLBACK
+
+
+def test_key_pages_find_the_schedule_after_a_welcome_letter():
+    pages = [{"file": "p.pdf", "text": t} for t in [
+        "Welcome to Demo Life. Congratulations!", "Disclaimers and grievance offices.", "Contents",
+        "Free look period: 15 days.", "PART A Policy Schedule\\nPolicy Number: 123\\nSum Assured: 6,00,000\\n"
+        "Policy Commencement Date: 01/01/2025\\nMaturity Date: 01/01/2037\\nNominee: X\\nPremium: 60,000",
+        "Definitions of words"]]
+    keys = extract.select_key_pages(pages)
+    idx = [pages.index(p) for p in keys]
+    assert idx[0] == 0 and 4 in idx and idx == sorted(idx)   # page 1 + the schedule page, in page order
+    assert len(keys) == config.KEY_PAGES

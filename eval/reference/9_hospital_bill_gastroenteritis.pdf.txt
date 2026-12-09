@@ -1,0 +1,12 @@
+DEMO GENERAL HOSPITAL - FINAL BILL No. DGH/26/1209
+Patient | Suresh Babu Demo, 34 / M
+Admission / Discharge | 02/11/2026 to 05/11/2026
+Diagnosis | Acute gastroenteritis with dehydration
+Ward | General ward, Rs. 1,500 per day
+Bill details
+Item | Amount (Rs.)
+Ward charges (3 days x Rs. 1,500) | 4,500
+Doctor fees | 3,000
+IV fluids and medicines | 6,200
+Investigations | 2,800
+TOTAL | Rs. 16,500

@@ -1,0 +1,17 @@
+POLICY SCHEDULE
+Insurer: Demo Star Health Insurance (FICTIONAL)
+Policy No: DEMO/HLT/2026/00125
+Policyholder: Ramesh Kumar Demo
+Mobile: 98765 43210
+Plan: Family Health Optima Demo
+TPA: Demo TPA Services
+Member ID: MEM-0001
+Sum Insured: Rs. 5,00,000/-
+Policy Period: 01/01/2026 to 31/12/2026
+Room Rent Limit: 1% of sum insured per day
+Co-pay: 10%
+Insured Members: Ramesh Kumar Demo (Self, 45 years); Sita Demo (Spouse, 40 years)
+WAITING PERIODS
+Pre-existing diseases: 36 months. Specific illnesses: 24 months.
+EXCLUSIONS
+Cosmetic surgery; dental treatment unless caused by accident; war and nuclear perils.

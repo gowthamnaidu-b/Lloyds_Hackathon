@@ -1,0 +1,15 @@
+DEMO LIFELINE HOSPITAL - FINAL BILL No. DLH/26/8820
+Patient | Priya Demo, 24 / F
+Insurance | Demo Bharat General, member DBG-M-1003
+Admission / Discharge | 12/10/2026 to 17/10/2026
+Diagnosis | Dengue fever with thrombocytopenia
+Bill details
+Item | Amount (Rs.)
+ICU charges (2 days x Rs. 7,500) | 15,000
+Ward room charges (3 days x Rs. 2,500) | 7,500
+Doctor visit fees | 8,000
+Investigations (platelet counts, NS1 antigen) | 9,500
+Medicines and IV fluids | 12,400
+Platelet transfusion | 6,000
+Non-medical items (registration, toiletries) | 1,100
+TOTAL | Rs. 59,500

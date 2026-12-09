@@ -20,7 +20,7 @@ MIN_TEXT_CHARS = 100         # below this a PDF is treated as scanned
 RENDER_DPI = 200             # scanned PDF page rendering
 MAX_IMAGE_SIDE = 2000        # px, longest side
 JPEG_QUALITY = 85
-KEY_PAGES = 3                # key fields come from the first N pages only
+KEY_PAGES = 3                # key fields come from N pages per file: page 1 + the most schedule-like pages
 MAX_OCR_PAGES = 20           # cap for Tesseract over long scanned PDFs
 MAX_PROMPT_CHARS = 24000     # safety cap on text sent to the text model
 CHUNK_MAX_CHARS = 1500       # max size of one full_text_chunk
@@ -41,6 +41,9 @@ ALLOWED_ORIGINS = ["http://localhost:5173", "http://127.0.0.1:5173"]  # React de
 # Photos/scans only: a second, independent read by the vision model. Disagreements on key
 # fields (policy number, phone, amounts, dates) go to needs_review. Costs one extra Groq call.
 VISION_CROSSCHECK = True
+# Pages no OCR engine can read are transcribed by the vision model so the chat can search them.
+MAX_TRANSCRIBE_PAGES = 10
+VISION_TEXT_CONFIDENCE = 0.75  # an LLM transcription has no OCR confidence: below the threshold, so staff check it
 
 # --- Per-run logs (see runlog.py) ---
 RUNS_DIR = Path(__file__).parent / "runs"

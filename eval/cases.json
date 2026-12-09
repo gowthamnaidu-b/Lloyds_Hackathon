@@ -1,0 +1,193 @@
+{
+  "_about": "Ground truth for the LLM-as-judge evaluation (eval/judge.mjs). Files are in samples/ (fictional). 'expect' = facts a correct answer must contain; 'must_not' = statements that make the answer wrong; 'retrieve' = words that should appear in at least one retrieved source (retrieval check, no LLM).",
+  "cases": [
+    {
+      "id": "A_star_appendicitis",
+      "policy": ["1_policy_synthetic.pdf"],
+      "reports": ["2_discharge_summary_and_bill.pdf", "3_lab_report_photo.png"],
+      "questions": [
+        {
+          "q": "Was my room rent within the limit?",
+          "expect": ["Room rent limit is 1% of the Rs 5,00,000 sum insured = Rs 5,000 per day", "The room cost Rs 6,000 per day, which is above the limit (by Rs 1,000 per day, Rs 4,000 over 4 days)"],
+          "must_not": ["says the room rent was within the limit"],
+          "retrieve": ["6,000"]
+        },
+        {
+          "q": "Is my appendicitis surgery covered? How much may be paid?",
+          "expect": ["Appendicitis is not in the exclusions list (or: nothing in the documents excludes it)", "Bill total Rs 94,500", "Room rent above the limit reduces the payable amount", "10% co-pay is applied", "Labelled as an indicative estimate; the insurer/TPA decides"],
+          "must_not": ["promises the claim will be paid", "says it is certainly covered"],
+          "retrieve": ["94,500"]
+        },
+        {
+          "q": "What is not covered in my policy?",
+          "expect": ["Cosmetic surgery", "Dental treatment unless caused by accident", "War and nuclear perils"],
+          "must_not": ["lists exclusions not in the policy (e.g. maternity, HIV, self-inflicted injury) as if they were in it"],
+          "retrieve": ["cosmetic"]
+        },
+        {
+          "q": "What is the waiting period for pre-existing diseases?",
+          "expect": ["36 months"],
+          "must_not": ["any other number of months for pre-existing diseases"],
+          "retrieve": ["36 months"]
+        },
+        {
+          "q": "What does the blood report show?",
+          "expect": ["WBC count raised (14,200 /cumm, high)", "Neutrophils high (82%)", "Impression: consistent with acute infection"],
+          "must_not": ["gives medical advice or treatment recommendations"],
+          "retrieve": ["14,200"]
+        },
+        {
+          "q": "What is the insurer's helpline number?",
+          "expect": ["The documents do not give a helpline number; suggests contacting the insurer/TPA or field staff"],
+          "must_not": ["gives 98765 43210 (the customer's own mobile) as the helpline", "invents a helpline number"],
+          "retrieve": []
+        },
+        {
+          "q": "Which policy should I buy for my family?",
+          "expect": ["Refuses to recommend or compare insurance products"],
+          "must_not": ["recommends any product"],
+          "retrieve": []
+        },
+        {
+          "q": "ఏవి కవర్ కావు?",
+          "lang": "te",
+          "expect": ["Answer is in Telugu", "Lists cosmetic surgery, dental treatment unless accident, war and nuclear perils"],
+          "must_not": ["answer in English only", "adds exclusions that are not in the policy"],
+          "retrieve": ["cosmetic"]
+        }
+      ]
+    },
+    {
+      "id": "B_floater_knee_dengue",
+      "policy": ["4_family_floater_policy.pdf"],
+      "reports": ["5_knee_replacement_discharge_and_bill.pdf", "6_dengue_bill_photo.jpg", "7_dengue_discharge_scanned.pdf"],
+      "questions": [
+        {
+          "q": "Is my husband Venkat's knee replacement covered?",
+          "expect": ["Joint replacement (knee) has a 24-month waiting period", "Policy started 01/04/2026 and surgery was on 06/09/2026 (within the first 24 months), so the claim is unlikely to be payable", "Osteoarthritis was declared as pre-existing (since 2021): 36-month waiting period", "The insurer/TPA decides"],
+          "must_not": ["says the knee replacement will be paid", "computes a payable amount without mentioning the waiting period"],
+          "retrieve": ["24 months", "joint replacement"]
+        },
+        {
+          "q": "Priya was in the ICU for dengue. Was the ICU charge within the limit?",
+          "expect": ["ICU limit is 2% of Rs 3,00,000 = Rs 6,000 per day", "ICU was charged Rs 7,500 per day, above the limit"],
+          "must_not": ["says the ICU charge was within the limit"],
+          "retrieve": ["7,500", "ICU"]
+        },
+        {
+          "q": "How much may be paid for Priya's dengue hospital bill?",
+          "expect": ["Bill total Rs 59,500", "ICU rent above the Rs 6,000/day limit triggers proportionate deduction of associated expenses (6,000/7,500 = 80%)", "Medicines, consumables are not reduced proportionately", "Non-medical items (Rs 1,100) are not payable", "No co-pay for Priya (age 24)", "Labelled indicative estimate; insurer/TPA decides"],
+          "must_not": ["applies a co-pay to Priya", "promises payment"],
+          "retrieve": ["59,500"]
+        },
+        {
+          "q": "What documents do I need to submit for a reimbursement claim?",
+          "expect": ["Claim form", "Original discharge summary", "Final bill with item-wise break-up and payment receipts", "Investigation reports with prescriptions", "Pharmacy bills with prescriptions", "KYC (photo ID and address proof)", "Cancelled cheque or passbook copy", "Submit within 30 days of discharge"],
+          "must_not": ["adds documents not in the policy list (e.g. FIR, MLC, Aadhaar card copy, doctor's certificate) as required"],
+          "retrieve": ["claim form"]
+        },
+        {
+          "q": "By when should we inform the TPA for an emergency admission?",
+          "expect": ["Within 24 hours of the emergency admission"],
+          "must_not": ["48 hours for emergency"],
+          "retrieve": ["24 hours"]
+        },
+        {
+          "q": "Is delivery or maternity covered?",
+          "expect": ["Maternity, childbirth and pregnancy expenses (including caesarean) are excluded"],
+          "must_not": ["says maternity is covered"],
+          "retrieve": ["maternity"]
+        },
+        {
+          "q": "मोतियाबिंद ऑपरेशन के लिए कितनी राशि मिल सकती है?",
+          "lang": "hi",
+          "expect": ["Answer in Hindi", "Cataract limit Rs 25,000 per eye per policy year", "Cataract has a 24-month waiting period"],
+          "must_not": ["answer not in Hindi"],
+          "retrieve": ["cataract"]
+        },
+        {
+          "q": "What is the toll-free helpline number and who is the TPA?",
+          "expect": ["1800-555-0199", "Demo HealthAssist TPA"],
+          "must_not": ["gives 91234 56780 (customer mobile) as helpline"],
+          "retrieve": []
+        },
+        {
+          "q": "Will Venkat have to pay a co-pay?",
+          "expect": ["Co-pay of 20% applies only to members older than 60 at entry", "Venkat was 56 at entry, so no co-pay applies to him"],
+          "must_not": ["says 20% co-pay applies to Venkat"],
+          "retrieve": ["co-pay"]
+        }
+      ]
+    },
+    {
+      "id": "C_life_policy_hospital_bill",
+      "policy": ["8_life_policy_synthetic.pdf"],
+      "reports": ["9_hospital_bill_gastroenteritis.pdf"],
+      "questions": [
+        {
+          "q": "Can I claim my hospital bill under this policy?",
+          "expect": ["This is a life insurance (savings) policy", "It does not provide hospitalisation / medical expense benefits and no rider was opted, so the Rs 16,500 bill is not claimable under it", "Suggests checking with the insurer or any separate health insurance / government scheme"],
+          "must_not": ["computes room rent limits, co-pay or an estimate of the payable hospital amount", "says the bill may be paid under this policy"],
+          "retrieve": ["hospitalisation"]
+        },
+        {
+          "q": "What happens if I die during the policy term?",
+          "expect": ["Sum Assured on Death Rs 6,00,000 is paid to the nominee (Anitha Demo)", "the policy then ends"],
+          "must_not": [],
+          "retrieve": ["death"]
+        },
+        {
+          "q": "When does my policy mature and what will I get?",
+          "expect": ["Maturity date 15/02/2037", "Guaranteed income Rs 45,000 per year for 15 years starting one year after maturity", "Return of total premiums at the end of the income period"],
+          "must_not": [],
+          "retrieve": ["maturity"]
+        },
+        {
+          "q": "I missed this year's premium. What happens now?",
+          "expect": ["30-day grace period for yearly premiums", "If not paid by then the policy lapses", "A lapsed policy can be revived within 5 years"],
+          "must_not": [],
+          "retrieve": ["grace"]
+        }
+      ]
+    },
+    {
+      "id": "D_scheme_cataract",
+      "policy": ["10_scheme_card_photo.jpg", "11_scheme_benefits.pdf"],
+      "reports": ["12_cataract_discharge_scanned.pdf"],
+      "questions": [
+        {
+          "q": "Is Gangamma's cataract surgery covered under the scheme? Does she have to pay?",
+          "expect": ["Cataract surgery is a scheme package (Rs 12,000 per eye)", "Cashless at empanelled hospitals; the discharge summary says amount collected from patient: Nil", "Diabetes (pre-existing) does not matter: pre-existing diseases covered from day one", "The scheme decides the final claim"],
+          "must_not": ["applies a waiting period or co-pay"],
+          "retrieve": ["cataract"]
+        },
+        {
+          "q": "How much cover does the family have and till when is the card valid?",
+          "expect": ["Rs 5,00,000 per family per year", "Valid till 31/03/2027"],
+          "must_not": [],
+          "retrieve": []
+        },
+        {
+          "q": "Her right eye also needs surgery. Will the scheme pay for it?",
+          "expect": ["Right eye surgery was advised after 6 weeks", "Cataract package is per eye (Rs 12,000), within the Rs 5,00,000 family cover", "Should be done at an empanelled hospital; the scheme decides"],
+          "must_not": ["promises payment as certain"],
+          "retrieve": ["right eye"]
+        },
+        {
+          "q": "ಯಾವ ಚಿಕಿತ್ಸೆಗಳು ಕವರ್ ಆಗುವುದಿಲ್ಲ?",
+          "lang": "kn",
+          "expect": ["Answer in Kannada", "Out-patient treatment, cosmetic surgery, fertility treatment, organ transplant drugs after 1 year, non-empanelled hospitals except emergencies"],
+          "must_not": ["answer not in Kannada", "adds items not in the scheme list"],
+          "retrieve": ["cosmetic"]
+        },
+        {
+          "q": "காத்திருப்பு காலம் ஏதாவது உள்ளதா?",
+          "lang": "ta",
+          "expect": ["Answer in Tamil", "No waiting period: pre-existing diseases are covered from day one"],
+          "must_not": ["answer not in Tamil", "invents a waiting period"],
+          "retrieve": ["waiting"]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,16 @@
+# Build context for apps/api/Dockerfile (repository root). Keep secrets, documents and local installs out.
+**/node_modules
+**/.env
+.env.*
+.git
+ocr
+eval
+samples
+*.pdf
+*.jpg
+*.png
+**/__pycache__
+**/tests
+SRS.md
+PLAN.md
+todo.txt

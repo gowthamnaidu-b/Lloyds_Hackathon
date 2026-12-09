@@ -1,0 +1,11 @@
+SYNTHETIC SAMPLE - FICTIONAL DATA - NOT A REAL DOCUMENT
+DEMO DIAGNOSTICS LAB - BLOOD REPORT
+Patient: Ramesh Kumar Demo Age/Sex: 45/M Sample date: 10-03-2026
+Referred by: Dr. A. Demo, Demo City Hospital
+Haemoglobin 13.8 g/dL (13.0 - 17.0)
+Total WBC count 14,200 /cumm (4,000 - 11,000) HIGH
+Neutrophils 82 % (40 - 75) HIGH
+Platelet count 2.6 lakh /cumm (1.5 - 4.5)
+Serum creatinine 0.9 mg/dL (0.7 - 1.3)
+Random blood sugar 104 mg/dL (70 - 140)
+Impression: Raised WBC with neutrophilia, consistent with acute infection.

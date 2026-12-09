@@ -1,0 +1,7 @@
+DEMO LIFELINE HOSPITAL - DISCHARGE SUMMARY
+Patient: Priya Demo   Age/Sex: 24/F   IP No: DLH-26-4410
+Admitted: 12/10/2026   Discharged: 17/10/2026
+Diagnosis: Dengue fever (NS1 antigen positive) with thrombocytopenia. Lowest platelet count 18,000 /cumm on 13/10/2026.
+Course: Admitted to ICU for 2 days for low platelets and warning signs; one unit of platelets transfused. Shifted to ward on 14/10/2026. Platelets rose to 1,10,000 /cumm at discharge.
+Condition at discharge: Afebrile, stable.
+Advice: Oral fluids, repeat platelet count after 3 days. No known previous illness.
