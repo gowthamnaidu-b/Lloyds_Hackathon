@@ -1,0 +1,24 @@
+{
+  "name": "ruralcare",
+  "version": "0.1.0",
+  "private": true,
+  "description": "RuralCare — rural insurance awareness, policy tracking and claims support (hackathon build)",
+  "workspaces": [
+    "apps/api",
+    "apps/web"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "db:up": "docker compose -f infra/docker-compose.yml --env-file .env up -d",
+    "db:down": "docker compose -f infra/docker-compose.yml --env-file .env down",
+    "db:reset": "docker compose -f infra/docker-compose.yml --env-file .env down -v && npm run db:up",
+    "dev": "concurrently -n api,web -c blue,green \"npm run dev -w apps/api\" \"npm run dev -w apps/web\"",
+    "build": "npm run build -w apps/web",
+    "test": "npm test -w apps/api"
+  },
+  "devDependencies": {
+    "concurrently": "^10.1.0"
+  }
+}
