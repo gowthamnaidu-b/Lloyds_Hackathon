@@ -1,4 +1,4 @@
-# RuralCare
+# Policy Nestham
 
 Session-based insurance chatbot for **Prashanthi Balamandira Trust** (Lloyds Hackathon, Challenge 3).
 Field staff help a customer find and download their policy, upload it with medical reports, and ask
@@ -9,7 +9,7 @@ Answers come only from that customer's documents, with sources.
 closes, after 30 minutes idle, or when the server restarts. No database, no files, no history.
 
 ## How it works
-1. **Find policy:** type the insurer's name. RuralCare finds the insurer's official website (web search plus checks: brand domain, IRDAI registration / .gov.in, no look-alikes) and opens its "download policy / customer login" page. The customer enters the OTP there; staff download the PDF.
+1. **Find policy:** type the insurer's name. Policy Nestham finds the insurer's official website (web search plus checks: brand domain, IRDAI registration / .gov.in, no look-alikes) and opens its "download policy / customer login" page. The customer enters the OTP there; staff download the PDF.
 2. **Policy / Reports:** after the customer's consent, uploads are read by the OCR service (PDF text with tables kept as rows; scans and photos by OCR, or by the Groq vision model when no OCR engine is installed), split into chunks and embedded (Gemini) into that session's in-memory knowledge base.
 3. **Ask:** small cases (most: a policy schedule and a few reports) are given to the model whole; long policy wordings are searched (semantic + keyword) with the medical reports always included. Gemini answers with `[S1]`-style citations (Groq as backup), checks policy type, waiting-period dates, member-specific rules, exclusions and limits, refuses product advice, and shows claim amounts as an *indicative estimate* with every step.
 4. **Voice:** 🎤 records a question and writes it in the box (Groq Whisper, Gemini as backup) to check before sending. 🔊 *Read aloud* on every answer uses the browser's own voice for the language, or Gemini TTS when the browser has none. Mobile and policy numbers are not sent to the speech service.

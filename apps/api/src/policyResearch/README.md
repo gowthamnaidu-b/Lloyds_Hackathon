@@ -14,7 +14,7 @@
 ### The OTP step (person in the loop) and the redirect
 1. Staff type **any** provider name (no fixed list) and press **"Go to official site"**. `GET /portal?provider=…` finds the official website and its "download policy / customer login" page: about 2–7 s the first time with no LLM, then instant. `GET /portal/:site/open` redirects in a **new tab**, because insurer sites can't be embedded in our page.
 2. On the insurer's page, staff enter the policy number and registered mobile from the policy card or SMS. The beneficiary reads out the OTP from their phone, and it is entered **only on the insurer's site**.
-3. They download the policy schedule / e-card PDF and upload it to RuralCare, where OCR (FR-OCR) reads the customer's own details.
+3. They download the policy schedule / e-card PDF and upload it to Policy Nestham, where OCR (FR-OCR) reads the customer's own details.
 
 ### Finding the official website from just a name (`discover.js`)
 1. Search "`<name>` official website". Group results by site and drop aggregators, brokers, news, social and company-data sites (`sites.js` → `NOT_PROVIDER_SITES`).

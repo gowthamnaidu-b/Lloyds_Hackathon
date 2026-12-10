@@ -1,11 +1,11 @@
-# RuralCare — Software Requirements Specification
+# Policy Nestham — Software Requirements Specification
 
 **Rural Insurance Awareness, Policy Tracking and Claims Support Platform**
 Prepared for: Prashanti Balamandira Trust (Challenge 3)
 Version: 1.4 (draft) · Date: 2026-12-09
 Change in 1.1: self-hosted open-source models (24 GB GPU) replaced by free-tier cloud APIs behind a swappable AI gateway. No GPU needed.
-Change in 1.4: **session-only, store-nothing design.** RuralCare is one in-memory chat session per customer: no database, no accounts or staff login, no beneficiary register, no saved policies, history, reminders or dashboards. Policy and medical reports are both read by the OCR service and embedded into that session's in-memory knowledge base. A consent prompt (server-enforced) precedes the first upload. Claim amounts are answered by the chatbot as indicative, step-by-step estimates (no separate rules engine). §1.5 lists the status of every requirement group; §9.2 describes the build as delivered.
-Change in 1.3: voice / speech (speech-to-text, text-to-speech, the mic and read-aloud) removed from scope. RuralCare is text chat only; Sarvam is dropped and Bhashini is kept only as a translation fallback. FR-VOICE-1..4 and NFR-PERF-3 are withdrawn (IDs not reused); the old Stage 7 (Voice) is removed and later stages renumbered.
+Change in 1.4: **session-only, store-nothing design.** Policy Nestham is one in-memory chat session per customer: no database, no accounts or staff login, no beneficiary register, no saved policies, history, reminders or dashboards. Policy and medical reports are both read by the OCR service and embedded into that session's in-memory knowledge base. A consent prompt (server-enforced) precedes the first upload. Claim amounts are answered by the chatbot as indicative, step-by-step estimates (no separate rules engine). §1.5 lists the status of every requirement group; §9.2 describes the build as delivered.
+Change in 1.3: voice / speech (speech-to-text, text-to-speech, the mic and read-aloud) removed from scope. Policy Nestham is text chat only; Sarvam is dropped and Bhashini is kept only as a translation fallback. FR-VOICE-1..4 and NFR-PERF-3 are withdrawn (IDs not reused); the old Stage 7 (Voice) is removed and later stages renumbered.
 Change in 1.2.1: FR-POL-5 promoted to Must and specified as an agentic lookup with a person-in-the-loop OTP step on the insurer's own portal; Tavily added as the search provider.
 Change in 1.2: delivery is a **hackathon build due Thu 10 Dec 2026, 09:30 IST**. §9.2 now holds the binding build plan: demo scope, timeline, team split, cut list, and the deliberate simplifications against this SRS (no Redis/BullMQ, local file storage, browser speech instead of Bhashini/Sarvam, structured KB with pgvector RAG as a stretch goal). The rest of the SRS stays the target design for the pilot. Open Question 7 resolved.
 
@@ -14,7 +14,7 @@ Change in 1.2: delivery is a **hackathon build due Thu 10 Dec 2026, 09:30 IST**.
 ## 1. Introduction
 
 ### 1.1 Purpose
-This document specifies the requirements for **RuralCare**, a multilingual, session-based web chatbot that helps Trust field staff and rural families to:
+This document specifies the requirements for **Policy Nestham**, a multilingual, session-based web chatbot that helps Trust field staff and rural families to:
 
 1. find the insurer's official website by name and download the customer's own policy copy there,
 2. upload the policy and medical reports into a temporary, per-customer knowledge base,
@@ -105,7 +105,7 @@ Nothing about the customer is stored: the session is erased when the chat ends.
 ## 2. Overall Description
 
 ### 2.1 Product perspective
-RuralCare is a new, standalone system. It follows the Trust's internal stack:
+Policy Nestham is a new, standalone system. It follows the Trust's internal stack:
 
 | Layer | Technology (pilot target) | Hackathon build (§9.2) |
 |---|---|---|
@@ -587,7 +587,7 @@ samples/                        fictional test documents
 | Bhashini approval delay | No translation fallback for the Groq path | Gemini translates directly in the reply (FR-LANG-3); apply for Bhashini in Stage 0 |
 | Sensitive health data breach | Severe | Encryption, RBAC, audit, DPDP compliance, minimal retention, PII masking before AI calls |
 | Scheme rules change | Stale answers | Admin-editable KB with "last reviewed" dates; quarterly content review |
-| Redirect sends a beneficiary to a fake / look-alike insurer site | Phishing, OTP theft | Official-site discovery needs brand-matching domain + IRDAI registration or .gov.in + no rival; aggregators and look-alikes excluded; low confidence → staff choose, no auto-redirect; redirects limited to the provider's own site; OTP never entered in RuralCare |
+| Redirect sends a beneficiary to a fake / look-alike insurer site | Phishing, OTP theft | Official-site discovery needs brand-matching domain + IRDAI registration or .gov.in + no rival; aggregators and look-alikes excluded; low confidence → staff choose, no auto-redirect; redirects limited to the provider's own site; OTP never entered in Policy Nestham |
 | Insurer sites block bots or are unreachable | Lookup returns few terms | Agent skips blocked sites (no evasion; honest User-Agent), tries other official sources and verbatim search snippets, returns `partial`; customer's own details still come from the downloaded policy PDF |
 | Hackathon schedule overrun | Incomplete demo | Scope cut to the session-only chatbot (§1.5); demo script and fictional samples ready (§9.2.1) |
 | Rate limit or bad Wi-Fi during the live demo | Demo fails on stage | Pre-warmed extraction cache, Groq chat fallback, phone hotspot, recorded backup video |

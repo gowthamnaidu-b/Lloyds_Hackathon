@@ -1,4 +1,4 @@
-# RuralCare — Hackathon Build Plan
+# Policy Nestham — Hackathon Build Plan
 
 **Deadline:** Thu 10 Dec 2026, **09:30 IST** · **Source of truth:** SRS.md v1.4 (§1.5 status, §9.2 as delivered).
 This file is the team's checklist; if it disagrees with the SRS, update the SRS first.
