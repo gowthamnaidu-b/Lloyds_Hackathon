@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>RuralCare</title>
+<title>Policy Nestham</title>
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Cabin:wght@500;600;700&family=Roboto:wght@400;500;700&family=Noto+Sans+Telugu&family=Noto+Sans+Devanagari&family=Noto+Sans+Tamil&family=Noto+Sans+Kannada&display=swap" rel="stylesheet" />
@@ -240,7 +240,7 @@
   <aside class="side" id="side" aria-label="Case documents">
     <div class="brand">
       <div class="logo"><svg><use href="#i-logo"/></svg></div>
-      <div><b>RuralCare</b><small>Prashanthi Balamandira Trust</small></div>
+      <div><b>Policy Nestham</b><small>Prashanthi Balamandira Trust</small></div>
     </div>
     <button type="button" class="new" id="newChat"><svg width="16" height="16"><use href="#i-plus"/></svg> New chat</button>
 
@@ -311,7 +311,7 @@
     <h3 id="shareTitle">Send the claim summary on WhatsApp</h3>
     <p class="sub">The PDF stays with the family after this chat is closed.</p>
     <label class="field"><span>+91</span><input id="waNumber" inputmode="numeric" autocomplete="off" maxlength="14" placeholder="Patient's mobile (optional)" aria-label="Patient's mobile number" /></label>
-    <p class="hint" id="waHint">Used only to open WhatsApp on this device. Not saved, not sent to RuralCare.</p>
+    <p class="hint" id="waHint">Used only to open WhatsApp on this device. Not saved, not sent to Policy Nestham.</p>
     <div class="stack">
       <button type="button" class="btn wa hidden" id="waSend"><svg><use href="#i-wa"/></svg><span id="waSendLabel">Send the PDF</span></button>
       <p class="hint hidden" id="waOr" style="margin:4px 0 0;text-align:center">or use WhatsApp on this device</p>
@@ -719,11 +719,11 @@ function save(file) {
 // Otherwise: the PDF is downloaded and WhatsApp opens a chat with the patient's number and a short
 // message; attach the downloaded PDF there. The number never leaves this device except to WhatsApp.
 const WA_TEXT = {
-  en: "Namaste. Here is your insurance claim summary from RuralCare (Prashanthi Balamandira Trust): what your policy covers, what it does not, the claim conditions and the documents to keep ready. Please keep this PDF for when you file the claim.",
-  te: "నమస్తే. ఇది RuralCare (ప్రశాంతి బాలమందిర ట్రస్ట్) నుండి మీ బీమా క్లెయిమ్ సారాంశం: మీ పాలసీ ఏమి కవర్ చేస్తుంది, ఏది చేయదు, క్లెయిమ్ నిబంధనలు మరియు సిద్ధంగా ఉంచుకోవలసిన పత్రాలు. క్లెయిమ్ చేసేటప్పుడు ఈ PDF ని దగ్గర ఉంచుకోండి.",
-  hi: "नमस्ते। यह RuralCare (प्रशांति बालमंदिर ट्रस्ट) से आपके बीमा दावे का सारांश है: पॉलिसी में क्या कवर है, क्या नहीं, दावे की शर्तें और तैयार रखने वाले दस्तावेज़। दावा करते समय यह PDF अपने पास रखें।",
-  ta: "வணக்கம். இது RuralCare (பிரசாந்தி பாலமந்திர் அறக்கட்டளை) வழங்கும் உங்கள் காப்பீட்டு க்ளெய்ம் சுருக்கம்: உங்கள் பாலிசி எதை உள்ளடக்குகிறது, எதை இல்லை, க்ளெய்ம் நிபந்தனைகள் மற்றும் தயாராக வைக்க வேண்டிய ஆவணங்கள். க்ளெய்ம் செய்யும்போது இந்த PDF-ஐ வைத்திருங்கள்.",
-  kn: "ನಮಸ್ಕಾರ. ಇದು RuralCare (ಪ್ರಶಾಂತಿ ಬಾಲಮಂದಿರ ಟ್ರಸ್ಟ್) ನಿಂದ ನಿಮ್ಮ ವಿಮಾ ಕ್ಲೈಮ್ ಸಾರಾಂಶ: ನಿಮ್ಮ ಪಾಲಿಸಿ ಏನನ್ನು ಒಳಗೊಳ್ಳುತ್ತದೆ, ಏನನ್ನು ಇಲ್ಲ, ಕ್ಲೈಮ್ ಷರತ್ತುಗಳು ಮತ್ತು ಸಿದ್ಧವಾಗಿಡಬೇಕಾದ ದಾಖಲೆಗಳು. ಕ್ಲೈಮ್ ಮಾಡುವಾಗ ಈ PDF ಅನ್ನು ಇಟ್ಟುಕೊಳ್ಳಿ.",
+  en: "Namaste. Here is your insurance claim summary from Policy Nestham (Prashanthi Balamandira Trust): what your policy covers, what it does not, the claim conditions and the documents to keep ready. Please keep this PDF for when you file the claim.",
+  te: "నమస్తే. ఇది Policy Nestham (ప్రశాంతి బాలమందిర ట్రస్ట్) నుండి మీ బీమా క్లెయిమ్ సారాంశం: మీ పాలసీ ఏమి కవర్ చేస్తుంది, ఏది చేయదు, క్లెయిమ్ నిబంధనలు మరియు సిద్ధంగా ఉంచుకోవలసిన పత్రాలు. క్లెయిమ్ చేసేటప్పుడు ఈ PDF ని దగ్గర ఉంచుకోండి.",
+  hi: "नमस्ते। यह Policy Nestham (प्रशांति बालमंदिर ट्रस्ट) से आपके बीमा दावे का सारांश है: पॉलिसी में क्या कवर है, क्या नहीं, दावे की शर्तें और तैयार रखने वाले दस्तावेज़। दावा करते समय यह PDF अपने पास रखें।",
+  ta: "வணக்கம். இது Policy Nestham (பிரசாந்தி பாலமந்திர் அறக்கட்டளை) வழங்கும் உங்கள் காப்பீட்டு க்ளெய்ம் சுருக்கம்: உங்கள் பாலிசி எதை உள்ளடக்குகிறது, எதை இல்லை, க்ளெய்ம் நிபந்தனைகள் மற்றும் தயாராக வைக்க வேண்டிய ஆவணங்கள். க்ளெய்ம் செய்யும்போது இந்த PDF-ஐ வைத்திருங்கள்.",
+  kn: "ನಮಸ್ಕಾರ. ಇದು Policy Nestham (ಪ್ರಶಾಂತಿ ಬಾಲಮಂದಿರ ಟ್ರಸ್ಟ್) ನಿಂದ ನಿಮ್ಮ ವಿಮಾ ಕ್ಲೈಮ್ ಸಾರಾಂಶ: ನಿಮ್ಮ ಪಾಲಿಸಿ ಏನನ್ನು ಒಳಗೊಳ್ಳುತ್ತದೆ, ಏನನ್ನು ಇಲ್ಲ, ಕ್ಲೈಮ್ ಷರತ್ತುಗಳು ಮತ್ತು ಸಿದ್ಧವಾಗಿಡಬೇಕಾದ ದಾಖಲೆಗಳು. ಕ್ಲೈಮ್ ಮಾಡುವಾಗ ಈ PDF ಅನ್ನು ಇಟ್ಟುಕೊಳ್ಳಿ.",
 };
 let sharing = null; // { pdf: Promise<File>, language }
 /** "98765 43210", "+91 98765-43210", "098765 43210" → "9876543210"; "" if empty; null if not a valid Indian mobile. */
@@ -735,7 +735,7 @@ function openShare(pdf, language) {
   sharing = { pdf, language };
   $("waNumber").value = "";
   $("waHint").className = "hint";
-  $("waHint").textContent = "Used only to open WhatsApp on this device. Not saved, not sent to RuralCare.";
+  $("waHint").textContent = "Used only to open WhatsApp on this device. Not saved, not sent to Policy Nestham.";
   pdf.then((f) => $("waShareFile").classList.toggle("hidden", !navigator.canShare?.({ files: [f] }))).catch(() => {});
   // Server sending from the Trust's own number, when configured; device WhatsApp stays as the fallback.
   $("waSend").classList.toggle("hidden", !waSender);
